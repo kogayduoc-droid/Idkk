@@ -128,7 +128,7 @@ enum DeepLinkPolicy: String, Codable, CaseIterable, Identifiable {
 struct BrowserPreferences: Codable, Equatable {
     var searchEngine: SearchEngine = .google
     var toolbarPosition: ToolbarPosition = .bottom
-    var showTopTabStrip: Bool = true
+    var showTopTabStrip: Bool = false
     var appearance: AppAppearance = .system
     var adBlockerEnabledByDefault: Bool = true
     var forceWebDarkModeGlobal: Bool = false

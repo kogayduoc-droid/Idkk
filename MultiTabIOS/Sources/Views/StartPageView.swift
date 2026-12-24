@@ -235,7 +235,7 @@ struct StartPageView: View {
                 Spacer(minLength: 24)
             }
         }
-        .background(isPrivate ? Color(.systemIndigo).opacity(0.08) : Color(.systemGroupedBackground))
+        .background(isPrivate ? Color.indigo.opacity(0.10) : Color.clear)
         .alert("Thêm dấu trang", isPresented: $showAddBookmark) {
             TextField("Tên hiển thị", text: $newBookmarkTitle)
             TextField("URL (vd: github.com)", text: $newBookmarkURL)

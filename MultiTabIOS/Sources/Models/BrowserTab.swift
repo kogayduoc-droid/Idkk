@@ -53,6 +53,7 @@ struct BrowserTabConfig: Codable, Identifiable, Equatable {
     var javaScriptEnabled: Bool
     var forceDarkMode: Bool
     var isPinned: Bool
+    var headerColorHex: String
     var createdAt: Date
 
     init(
@@ -72,6 +73,7 @@ struct BrowserTabConfig: Codable, Identifiable, Equatable {
         javaScriptEnabled: Bool = true,
         forceDarkMode: Bool = false,
         isPinned: Bool = false,
+        headerColorHex: String = "#FFD9C7",
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -92,7 +94,30 @@ struct BrowserTabConfig: Codable, Identifiable, Equatable {
         self.javaScriptEnabled = javaScriptEnabled
         self.forceDarkMode = forceDarkMode
         self.isPinned = isPinned
+        self.headerColorHex = headerColorHex
         self.createdAt = createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        urlString = try c.decodeIfPresent(String.self, forKey: .urlString) ?? ""
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? "Trang bắt đầu"
+        isStartPage = try c.decodeIfPresent(Bool.self, forKey: .isStartPage) ?? urlString.isEmpty
+        isolationMode = try c.decodeIfPresent(SessionIsolationMode.self, forKey: .isolationMode) ?? .isolated
+        dataStoreIdentifier = try c.decodeIfPresent(UUID.self, forKey: .dataStoreIdentifier) ?? UUID()
+        userAgentPreset = try c.decodeIfPresent(UserAgentPreset.self, forKey: .userAgentPreset) ?? .mobileSafari
+        customUserAgent = try c.decodeIfPresent(String.self, forKey: .customUserAgent) ?? ""
+        zoomScale = try c.decodeIfPresent(Double.self, forKey: .zoomScale) ?? 1.0
+        autoRefreshInterval = try c.decodeIfPresent(Int.self, forKey: .autoRefreshInterval) ?? 0
+        isMuted = try c.decodeIfPresent(Bool.self, forKey: .isMuted) ?? false
+        adBlockerEnabled = try c.decodeIfPresent(Bool.self, forKey: .adBlockerEnabled) ?? true
+        javaScriptEnabled = try c.decodeIfPresent(Bool.self, forKey: .javaScriptEnabled) ?? true
+        forceDarkMode = try c.decodeIfPresent(Bool.self, forKey: .forceDarkMode) ?? false
+        isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        headerColorHex = try c.decodeIfPresent(String.self, forKey: .headerColorHex) ?? "#FFD9C7"
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
     }
 
     /// Chuẩn hoá chuỗi người dùng nhập thành URL hợp lệ hoặc tìm kiếm theo công cụ đã chọn

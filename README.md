@@ -12,21 +12,20 @@ Trình duyệt chạy đa tab cho iOS / iPadOS (iOS 16+) viết hoàn toàn bằ
 - **Tự động tải lại (Auto-Refresh)** theo chu kỳ riêng cho từng tab (`10s`, `30s`, `1m`, `3m`, `5m`, `10m`) kèm bộ đếm ngược trực tiếp.
 - **Giữ sáng màn hình**: ngăn iPhone tự khoá khi treo nhiều tab.
 
-### Giao diện & Trải nghiệm chuẩn Orion Browser iOS
-- **Thanh địa chỉ nổi đặt dưới (hoặc chuyển lên trên)** thao tác 1 tay mượt mà, hỗ trợ **vuốt trái/phải đổi tab**, **vuốt lên mở trình chuyển tab** kèm phản hồi rung (Haptics).
+### Giao diện Liquid Glass Tối Giản & Trải nghiệm chuẩn Orion Browser iOS
+- **Phong cách Liquid Glass Pastel** (nền pastel mesh 4 góc thích ứng Sáng/Tối, nút tròn `+` & thanh tìm kiếm mở rộng mượt ở đỉnh, khung trang web bo góc `28pt`, thanh công cụ nổi 5 nút `Lùi / Tiến / Tải lại / Các tab / Thêm` ở đáy).
+- **Tab nổi (Floating PiP Live WebView)**: mở một tab thứ 2 nổi ngay trên màn hình (kéo thả tự do), kèm nút **Đổi tab** và **Mở lớn** để theo dõi 2 trang cùng lúc.
+- **Chia đôi màn hình (Split View)**: 2 khung kính mờ xếp dọc với thanh tiêu đề pastel và nút **Đổi tab** độc lập trên từng khung.
+- **Lưới "Các tab" trực tiếp**: thẻ kính mờ pastel hiển thị ảnh chụp sống của WebView, lọc theo nhóm (*Tất cả / Tách riêng / Chung / Ẩn danh*), chuyển đổi Lưới / Danh sách và mở lại tab vừa đóng.
+- **Vuốt ngang thanh công cụ dưới** để chuyển tab tức thì, **vuốt lên** để mở lưới tab (kèm phản hồi rung Haptics).
 - **Chế độ Tràn viền (Focus Mode)**: ẩn toàn bộ thanh công cụ để tận dụng tối đa màn hình.
-- **Trang bắt đầu (Start Page)** tối giản với lưới Dấu trang, ô tìm kiếm nhanh, tác vụ Đa Tab và lịch sử truy cập gần đây.
-- **Chặn quảng cáo & Tracker gốc WebKit (`WKContentRuleList`)**: chặn quảng cáo/tracking ở tầng native không tốn CPU JavaScript, bật/tắt theo từng tab.
-- **Trình quản lý Tab kiểu Orion**: chuyển đổi giữa **Lưới ảnh chụp trực tiếp (Thumbnail)** và **Danh sách gọn**, lọc theo nhóm phiên (*Tất cả / Tách riêng / Chung / Ẩn danh*), ghim tab và mở lại tab vừa đóng.
-- **Chế độ Đọc (Reader Mode)**: lọc nội dung sạch, tuỳ chỉnh cỡ chữ, kiểu chữ Serif/Sans và màu giấy Sáng / Giấy vàng / Tối.
-- **Chế độ Tối cho trang web (Web Dark Mode)** theo từng tab hoặc toàn cục.
-- **Tìm trong trang (Find on Page)**, **Chụp toàn trang ra PDF**, **Phát âm thanh nền (Background Audio)**, **Kiểm soát mở app ngoài (Deep Link Control)**, **Đổi User-Agent (iPhone / Mac Safari / Chrome / Custom)**, **Thu phóng trang (50%–150%)**, **Tắt tiếng tab**, và **Console chạy JavaScript**.
+- **Chặn quảng cáo & Tracker gốc WebKit (`WKContentRuleList`)**, **Chế độ Đọc (Reader Mode)**, **Dark Mode cho trang web**, **Tìm trong trang**, **Chụp toàn trang ra PDF**, **Phát âm thanh nền (Background Audio)**, **Kiểm soát mở app ngoài (Deep Link Control)**, **Đổi User-Agent**, **Thu phóng (50%–150%)**, **Tắt tiếng tab**, và **Console chạy JavaScript**.
 
 ## Tải bản `.ipa` & Cài lên iPhone / iPad
 
-Mỗi lần đẩy code lên nhánh `main` hoặc gắn tag `v*`, GitHub Actions tự động biên dịch bằng Xcode trên `macos-15` và xuất ra file `MultiTab-v1.0.0.ipa` (arm64, unsigned).
+Mỗi lần đẩy code lên nhánh `main` hoặc gắn tag `v*`, GitHub Actions tự động biên dịch bằng Xcode trên `macos-15` và xuất ra file `.ipa` (arm64, unsigned).
 
-1. Tải file `.ipa` tại mục **Releases** (hoặc **Actions → Build iOS IPA → Artifacts**).
+1. Tải file `.ipa` trực tiếp tại mục **[Releases](https://github.com/kogayduoc-droid/Idkk/releases)** (hoặc **Actions → Build iOS IPA → Artifacts**).
 2. Cài lên iPhone/iPad bằng một trong các công cụ:
    - **TrollStore** (cài trực tiếp vĩnh viễn, không cần ký lại).
    - **AltStore / SideStore / Sideloadly / ESign / Feather** (ký bằng Apple ID cá nhân hoặc chứng chỉ).

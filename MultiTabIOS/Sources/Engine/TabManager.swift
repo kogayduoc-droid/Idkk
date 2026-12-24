@@ -2,7 +2,8 @@ import Foundation
 import UIKit
 import WebKit
 
-/// Bộ quản lý trung tâm cho tất cả các tab, dấu trang, lịch sử, chế độ lưới và cài đặt kiểu Orion.
+/// Bộ quản lý trung tâm cho tất cả các tab, Split View (Đổi tab từng khung), Tab nổi (PiP live WebView),
+/// dấu trang, lịch sử, chế độ lưới và cài đặt kiểu Orion + Liquid Glass.
 @MainActor
 final class TabManager: ObservableObject {
     @Published var tabs: [WebViewInstance] = []
@@ -10,9 +11,19 @@ final class TabManager: ObservableObject {
     @Published var layoutMode: LayoutMode = .single {
         didSet {
             gridPageIndex = 0
+            if layoutMode == .splitVertical {
+                ensureSplitPanesValid()
+            }
             saveSession()
         }
     }
+    /// Hiển thị lưới "Các tab" trực tiếp trong vùng chính (theo mockup Liquid Glass)
+    @Published var isShowingGridOverlay: Bool = false
+    /// 2 ID tab đang hiển thị trong chế độ Chia đôi (mỗi khung có nút "Đổi tab" riêng)
+    @Published var splitPaneTabIDs: [UUID] = []
+    /// ID tab đang mở dưới dạng "Tab nổi" (PiP mini WebView nổi trên màn hình)
+    @Published var floatingTabID: UUID?
+
     @Published var keepScreenAwake: Bool = false {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
@@ -60,6 +71,15 @@ final class TabManager: ObservableObject {
         return tabs.first
     }
 
+    var floatingTab: WebViewInstance? {
+        guard let floatingTabID else { return nil }
+        return tabs.first(where: { $0.id == floatingTabID })
+    }
+
+    func tab(for id: UUID) -> WebViewInstance? {
+        tabs.first(where: { $0.id == id })
+    }
+
     var totalGridPages: Int {
         let perPage = max(1, layoutMode.maxVisibleTiles)
         return max(1, Int(ceil(Double(tabs.count) / Double(perPage))))
@@ -74,7 +94,7 @@ final class TabManager: ObservableObject {
         return Array(tabs[start..<end])
     }
 
-    // MARK: - Haptics (Orion tactile feel)
+    // MARK: - Haptics
 
     func triggerLightHaptic() {
         guard preferences.hapticFeedbackEnabled else { return }
@@ -86,6 +106,111 @@ final class TabManager: ObservableObject {
         guard preferences.hapticFeedbackEnabled else { return }
         let generator = UISelectionFeedbackGenerator()
         generator.selectionChanged()
+    }
+
+    // MARK: - Split View & Floating Tab (PiP) theo Mockup
+
+    func otherTabID(after id: UUID, excluding excludedID: UUID? = nil) -> UUID? {
+        guard !tabs.isEmpty else { return nil }
+        let startIndex = tabs.firstIndex(where: { $0.id == id }) ?? 0
+        for offset in 1...tabs.count {
+            let candidate = tabs[(startIndex + offset) % tabs.count].id
+            if candidate != excludedID && candidate != id {
+                return candidate
+            }
+        }
+        for offset in 1...tabs.count {
+            let candidate = tabs[(startIndex + offset) % tabs.count].id
+            if candidate != excludedID {
+                return candidate
+            }
+        }
+        return tabs.first?.id
+    }
+
+    func ensureSplitPanesValid() {
+        if tabs.count < 2 {
+            createTab(select: false)
+        }
+        let firstID: UUID = {
+            if let existing = splitPaneTabIDs.first, tabs.contains(where: { $0.id == existing }) {
+                return existing
+            }
+            return activeTab?.id ?? tabs[0].id
+        }()
+        let secondID: UUID = {
+            if splitPaneTabIDs.count > 1,
+               tabs.contains(where: { $0.id == splitPaneTabIDs[1] }),
+               splitPaneTabIDs[1] != firstID {
+                return splitPaneTabIDs[1]
+            }
+            return otherTabID(after: firstID, excluding: firstID) ?? firstID
+        }()
+        splitPaneTabIDs = [firstID, secondID]
+    }
+
+    func toggleSplitView() {
+        isShowingGridOverlay = false
+        if layoutMode == .splitVertical {
+            layoutMode = .single
+        } else {
+            floatingTabID = nil
+            layoutMode = .splitVertical
+            ensureSplitPanesValid()
+        }
+        triggerLightHaptic()
+    }
+
+    func cycleSplitPane(at index: Int) {
+        ensureSplitPanesValid()
+        guard index >= 0 && index < splitPaneTabIDs.count else { return }
+        let currentID = splitPaneTabIDs[index]
+        let otherPaneID = splitPaneTabIDs[index == 0 ? 1 : 0]
+        if let next = otherTabID(after: currentID, excluding: otherPaneID) {
+            splitPaneTabIDs[index] = next
+            activeTabID = next
+            triggerSelectionHaptic()
+        }
+    }
+
+    func toggleFloatingTab() {
+        if floatingTabID != nil {
+            floatingTabID = nil
+        } else {
+            if tabs.count < 2 {
+                let created = createTab(select: false)
+                floatingTabID = created.id
+            } else if let cur = activeTab?.id {
+                floatingTabID = otherTabID(after: cur, excluding: cur) ?? cur
+            }
+            if layoutMode == .splitVertical {
+                layoutMode = .single
+            }
+            isShowingGridOverlay = false
+        }
+        triggerLightHaptic()
+    }
+
+    func cycleFloatingTab() {
+        guard let currentFloat = floatingTabID else { return }
+        if let next = otherTabID(after: currentFloat, excluding: activeTabID) {
+            floatingTabID = next
+            triggerSelectionHaptic()
+        }
+    }
+
+    func expandFloatingTab() {
+        guard let floatID = floatingTabID else { return }
+        floatingTabID = nil
+        layoutMode = .single
+        isShowingGridOverlay = false
+        selectTab(floatID)
+        triggerLightHaptic()
+    }
+
+    func closeFloatingTab() {
+        floatingTabID = nil
+        triggerLightHaptic()
     }
 
     // MARK: - Tab Lifecycle
@@ -102,6 +227,7 @@ final class TabManager: ObservableObject {
     ) -> WebViewInstance {
         let resolvedIsolation = isolationMode ?? preferences.defaultIsolationMode
         let isStart = urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && existingConfiguration == nil
+        let colorHex = TabPastelPalette.hex(forIndex: tabs.count)
         let config = BrowserTabConfig(
             label: label,
             urlString: urlString,
@@ -112,13 +238,15 @@ final class TabManager: ObservableObject {
             autoRefreshInterval: autoRefreshInterval,
             adBlockerEnabled: preferences.adBlockerEnabledByDefault,
             javaScriptEnabled: true,
-            forceDarkMode: false
+            forceDarkMode: false,
+            headerColorHex: colorHex
         )
         let instance = makeInstance(config: config, existingConfiguration: existingConfiguration)
         tabs.append(instance)
         sortPinnedTabs()
         if select || activeTabID == nil {
             activeTabID = instance.id
+            isShowingGridOverlay = false
         }
         saveSession()
         return instance
@@ -156,10 +284,13 @@ final class TabManager: ObservableObject {
         if let firstCreatedID {
             activeTabID = firstCreatedID
         }
+        isShowingGridOverlay = false
 
         if switchToGrid {
+            floatingTabID = nil
             if clampedCount == 2 {
                 layoutMode = .splitVertical
+                ensureSplitPanesValid()
             } else if clampedCount <= 4 {
                 layoutMode = .grid2x2
             } else {
@@ -189,7 +320,8 @@ final class TabManager: ObservableObject {
             adBlockerEnabled: tab.config.adBlockerEnabled,
             javaScriptEnabled: tab.config.javaScriptEnabled,
             forceDarkMode: tab.config.forceDarkMode,
-            isPinned: false
+            isPinned: false,
+            headerColorHex: TabPastelPalette.hex(forIndex: tabs.count)
         )
         let instance = makeInstance(config: newConfig)
         if let idx = tabs.firstIndex(where: { $0.id == tab.id }) {
@@ -198,11 +330,15 @@ final class TabManager: ObservableObject {
             tabs.append(instance)
         }
         activeTabID = instance.id
+        isShowingGridOverlay = false
         saveSession()
     }
 
     func selectTab(_ id: UUID) {
         guard tabs.contains(where: { $0.id == id }) else { return }
+        if floatingTabID == id {
+            floatingTabID = nil
+        }
         if activeTabID != id {
             activeTab?.captureThumbnail()
             activeTabID = id
@@ -228,6 +364,7 @@ final class TabManager: ObservableObject {
     func focusTabInSingleMode(_ id: UUID) {
         selectTab(id)
         layoutMode = .single
+        isShowingGridOverlay = false
     }
 
     func togglePinTab(_ id: UUID) {
@@ -241,7 +378,10 @@ final class TabManager: ObservableObject {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         let removed = tabs.remove(at: index)
 
-        // Lưu vào danh sách tab vừa đóng (trừ tab Ẩn danh hoặc Trang bắt đầu)
+        if floatingTabID == id {
+            floatingTabID = nil
+        }
+
         if removed.config.isolationMode != .privateBrowsing && !removed.config.isStartPage && !removed.config.urlString.isEmpty {
             recentlyClosedTabs.insert(ClosedTabRecord(config: removed.config), at: 0)
             if recentlyClosedTabs.count > 20 {
@@ -266,6 +406,7 @@ final class TabManager: ObservableObject {
         }
 
         if tabs.isEmpty {
+            layoutMode = .single
             createTab()
             return
         }
@@ -273,6 +414,14 @@ final class TabManager: ObservableObject {
         if activeTabID == id {
             let nextIndex = min(index, tabs.count - 1)
             activeTabID = tabs[nextIndex].id
+        }
+
+        if layoutMode == .splitVertical {
+            if tabs.count < 2 {
+                layoutMode = .single
+            } else {
+                ensureSplitPanesValid()
+            }
         }
 
         if gridPageIndex >= totalGridPages {
@@ -286,8 +435,7 @@ final class TabManager: ObservableObject {
         guard let record = recentlyClosedTabs.first else { return }
         recentlyClosedTabs.removeFirst()
         saveRecentlyClosed()
-        var restoredConfig = record.config
-        restoredConfig.dataStoreIdentifier = UUID()
+        let restoredConfig = record.config
         let reopened = makeInstance(config: BrowserTabConfig(
             label: restoredConfig.label,
             urlString: restoredConfig.urlString,
@@ -301,14 +449,17 @@ final class TabManager: ObservableObject {
             isMuted: restoredConfig.isMuted,
             adBlockerEnabled: restoredConfig.adBlockerEnabled,
             javaScriptEnabled: restoredConfig.javaScriptEnabled,
-            forceDarkMode: restoredConfig.forceDarkMode
+            forceDarkMode: restoredConfig.forceDarkMode,
+            headerColorHex: restoredConfig.headerColorHex
         ))
         tabs.append(reopened)
         activeTabID = reopened.id
+        isShowingGridOverlay = false
         saveSession()
     }
 
     func closeAllTabs(keepPinned: Bool = true) {
+        floatingTabID = nil
         let toKeep = keepPinned ? tabs.filter { $0.config.isPinned } : []
         let toClose = tabs.filter { tab in !toKeep.contains(where: { $0.id == tab.id }) }
         tabs = toKeep
@@ -350,6 +501,11 @@ final class TabManager: ObservableObject {
     func captureActiveThumbnails() {
         if layoutMode == .single {
             activeTab?.captureThumbnail(force: true)
+            floatingTab?.captureThumbnail(force: true)
+        } else if layoutMode == .splitVertical {
+            for id in splitPaneTabIDs {
+                tab(for: id)?.captureThumbnail(force: true)
+            }
         } else {
             for tab in visibleGridTabs {
                 tab.captureThumbnail(force: true)
@@ -374,19 +530,24 @@ final class TabManager: ObservableObject {
         return bookmarks.contains { $0.urlString.lowercased() == normalized }
     }
 
-    func toggleBookmark(for tab: WebViewInstance) {
-        guard !tab.config.isStartPage else { return }
+    @discardableResult
+    func toggleBookmark(for tab: WebViewInstance) -> Bool {
+        guard !tab.config.isStartPage else { return false }
         let urlStr = tab.currentURL?.absoluteString ?? tab.config.urlString
-        guard !urlStr.isEmpty else { return }
+        guard !urlStr.isEmpty else { return false }
+        let added: Bool
         if let idx = bookmarks.firstIndex(where: { $0.urlString.lowercased() == urlStr.lowercased() }) {
             bookmarks.remove(at: idx)
+            added = false
         } else {
             let palette = ["#3B82F6", "#8B5CF6", "#EC4899", "#F97316", "#10B981", "#06B6D4", "#6366F1"]
             let color = palette[abs(urlStr.hashValue) % palette.count]
             bookmarks.insert(BookmarkItem(title: tab.displayTitle, urlString: urlStr, accentHex: color), at: 0)
+            added = true
         }
         saveBookmarks()
         triggerLightHaptic()
+        return added
     }
 
     func addBookmark(title: String, urlString: String) {
@@ -427,7 +588,6 @@ final class TabManager: ObservableObject {
     // MARK: - Persistence
 
     func saveSession() {
-        // Không lưu tab Ẩn danh vào đĩa (chuẩn bảo mật Orion)
         let persistable = tabs.filter { $0.config.isolationMode != .privateBrowsing }.map { $0.config }
         if let encoded = try? JSONEncoder().encode(persistable) {
             UserDefaults.standard.set(encoded, forKey: Keys.savedTabs)
@@ -499,7 +659,13 @@ final class TabManager: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Keys.savedTabs),
            let savedConfigs = try? JSONDecoder().decode([BrowserTabConfig].self, from: data),
            !savedConfigs.isEmpty {
-            tabs = savedConfigs.map { makeInstance(config: $0) }
+            tabs = savedConfigs.enumerated().map { idx, cfg in
+                var mutable = cfg
+                if mutable.headerColorHex.isEmpty {
+                    mutable.headerColorHex = TabPastelPalette.hex(forIndex: idx)
+                }
+                return makeInstance(config: mutable)
+            }
             sortPinnedTabs()
             if let activeStr = UserDefaults.standard.string(forKey: Keys.activeTabID),
                let savedActive = UUID(uuidString: activeStr),
@@ -507,6 +673,9 @@ final class TabManager: ObservableObject {
                 activeTabID = savedActive
             } else {
                 activeTabID = tabs.first?.id
+            }
+            if layoutMode == .splitVertical {
+                ensureSplitPanesValid()
             }
         } else {
             createTab(urlString: "", isolationMode: preferences.defaultIsolationMode, label: "")

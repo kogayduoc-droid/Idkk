@@ -9,13 +9,7 @@ struct AppSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Giao diện & Bố cục (Orion)") {
-                    Picker("Vị trí thanh địa chỉ", selection: $tabManager.preferences.toolbarPosition) {
-                        ForEach(ToolbarPosition.allCases) { pos in
-                            Text(pos.displayName).tag(pos)
-                        }
-                    }
-
+                Section("Giao diện Liquid Glass & Bố cục") {
                     Toggle("Hiển thị thanh tab ngang phía trên", isOn: $tabManager.preferences.showTopTabStrip)
 
                     Picker("Giao diện ứng dụng", selection: $tabManager.preferences.appearance) {
@@ -90,7 +84,7 @@ struct AppSettingsSheet: View {
                 }
 
                 Section("Thông tin") {
-                    LabeledContent("Phiên bản", value: "1.0.0")
+                    LabeledContent("Phiên bản", value: "1.1.0 (Liquid Glass + Orion)")
                     LabeledContent("Động cơ", value: "Native WebKit + Content Blocker")
                     LabeledContent("Tab đang mở", value: "\(tabManager.tabs.count)")
                 }

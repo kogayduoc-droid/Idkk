@@ -20,6 +20,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-ios-ipa
+  cancel-in-progress: true
+
 jobs:
   build-ipa:
     name: Build Unsigned IPA (arm64)
@@ -72,7 +76,14 @@ jobs:
           file "$APP_PATH/MultiTab"
           plutil -lint "$APP_PATH/Info.plist"
 
-          IPA_NAME="MultiTab-v1.0.0.ipa"
+          VERSION_LABEL="v1.1.0"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION_LABEL="${GITHUB_REF_NAME}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.release_tag }}" ]; then
+            VERSION_LABEL="${{ inputs.release_tag }}"
+          fi
+
+          IPA_NAME="MultiTab-${VERSION_LABEL}.ipa"
           rm -rf build/Payload "$IPA_NAME"
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
@@ -81,11 +92,12 @@ jobs:
           ls -lh "$IPA_NAME"
           shasum -a 256 "$IPA_NAME"
           echo "ipa_name=$IPA_NAME" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=MultiTab-${VERSION_LABEL}-ipa" >> "$GITHUB_OUTPUT"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MultiTab-v1.0.0-ipa
+          name: ${{ steps.package.outputs.artifact_name }}
           path: ${{ steps.package.outputs.ipa_name }}
           retention-days: 90
 
@@ -104,5 +116,5 @@ jobs:
           else
             gh release create "$TAG" "$IPA" \
               --title "MultiTab iOS $TAG" \
-              --notes "Bản build IPA đầu tiên của ứng dụng trình duyệt đa tab MultiTab cho iOS 16+ (lấy cảm hứng UI/UX từ Orion Browser). Hỗ trợ cài qua TrollStore, AltStore, SideStore, Sideloadly hoặc ESign."
+              --notes "MultiTab iOS $TAG — Trình duyệt chạy đa tab Liquid Glass tối giản kết hợp trọn bộ tính năng chuẩn Orion Browser (tách Cookie đa tài khoản, Chia đôi màn hình, Tab nổi PiP, Lưới 2×2/2×3, Chặn quảng cáo WebKit native, Chế độ Đọc, Dark Mode Web, Background Audio). Cài bằng TrollStore, AltStore, SideStore, Sideloadly hoặc ESign."
           fi
