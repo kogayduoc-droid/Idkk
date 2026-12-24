@@ -790,7 +790,7 @@ extension WebViewInstance: WKUIDelegate {
 
     func webView(
         _ webView: WKWebView,
-        runJavaScriptTextInputPanelWithMessage prompt: String,
+        runJavaScriptTextInputPanelWithPrompt prompt: String,
         defaultText: String?,
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping (String?) -> Void
