@@ -1,0 +1,50 @@
+name: MultiTabIOS
+options:
+  bundleIdPrefix: com.multitab
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+targets:
+  MultiTab:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: MultiTabIOS/Sources
+      - path: MultiTabIOS/Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_NAME: MultiTab
+        PRODUCT_BUNDLE_IDENTIFIER: com.multitab.ios
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: MultiTabIOS/Resources/Info.plist
+        SWIFT_EMIT_LOC_STRINGS: NO
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+
+schemes:
+  MultiTab:
+    build:
+      targets:
+        MultiTab: all
+    run:
+      config: Debug
+    archive:
+      config: Release

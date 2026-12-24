@@ -1,0 +1,108 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Tạo GitHub Release đính kèm file .ipa"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Tag release (vd: v1.0.0)"
+        type: string
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned IPA (arm64)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build MultiTab.app (Release / iphoneos arm64)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project MultiTabIOS.xcodeproj \
+            -scheme MultiTab \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package & Verify .ipa
+        id: package
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/MultiTab.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: MultiTab.app not found at $APP_PATH"
+            exit 1
+          fi
+
+          # Xác minh binary arm64 và Info.plist hợp lệ
+          file "$APP_PATH/MultiTab"
+          plutil -lint "$APP_PATH/Info.plist"
+
+          IPA_NAME="MultiTab-v1.0.0.ipa"
+          rm -rf build/Payload "$IPA_NAME"
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -r -9 "../$IPA_NAME" Payload >/dev/null)
+
+          ls -lh "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME"
+          echo "ipa_name=$IPA_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiTab-v1.0.0-ipa
+          path: ${{ steps.package.outputs.ipa_name }}
+          retention-days: 90
+
+      - name: Publish GitHub Release (on tag or manual request)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.release_tag }}"
+          fi
+          IPA="${{ steps.package.outputs.ipa_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+          else
+            gh release create "$TAG" "$IPA" \
+              --title "MultiTab iOS $TAG" \
+              --notes "Bản build IPA đầu tiên của ứng dụng trình duyệt đa tab MultiTab cho iOS 16+ (lấy cảm hứng UI/UX từ Orion Browser). Hỗ trợ cài qua TrollStore, AltStore, SideStore, Sideloadly hoặc ESign."
+          fi
