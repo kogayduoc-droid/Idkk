@@ -17,12 +17,16 @@ final class TabManager: ObservableObject {
             saveSession()
         }
     }
-    /// Hiển thị lưới "Các tab" trực tiếp trong vùng chính (theo mockup Liquid Glass)
+    /// Hiển thị lưới "Các tab" trực tiếp trong vùng chính
     @Published var isShowingGridOverlay: Bool = false
-    /// 2 ID tab đang hiển thị trong chế độ Chia đôi (mỗi khung có nút "Đổi tab" riêng)
+    /// 2 ID tab đang hiển thị trong chế độ Chia đôi
     @Published var splitPaneTabIDs: [UUID] = []
-    /// ID tab đang mở dưới dạng "Tab nổi" (PiP mini WebView nổi trên màn hình)
+    /// Tỉ lệ chia màn hình có thể kéo giãn (0.25 ... 0.75)
+    @Published var splitRatio: CGFloat = 0.5
+    /// ID tab đang mở dưới dạng cửa sổ Pop-up nổi (traffic lights: đóng / thu gọn chip / phóng to)
     @Published var floatingTabID: UUID?
+    @Published var isFloatingMinimized: Bool = false
+    @Published var isFloatingMaximized: Bool = false
 
     @Published var keepScreenAwake: Bool = false {
         didSet {
@@ -71,6 +75,18 @@ final class TabManager: ObservableObject {
         return tabs.first
     }
 
+    var isPrivateModeActive: Bool {
+        activeTab?.config.isolationMode == .privateBrowsing
+    }
+
+    var normalTabs: [WebViewInstance] {
+        tabs.filter { $0.config.isolationMode != .privateBrowsing }
+    }
+
+    var privateTabs: [WebViewInstance] {
+        tabs.filter { $0.config.isolationMode == .privateBrowsing }
+    }
+
     var floatingTab: WebViewInstance? {
         guard let floatingTabID else { return nil }
         return tabs.first(where: { $0.id == floatingTabID })
@@ -108,7 +124,7 @@ final class TabManager: ObservableObject {
         generator.selectionChanged()
     }
 
-    // MARK: - Split View & Floating Tab (PiP) theo Mockup
+    // MARK: - Split View & Floating Pop-up (GlassWeb iOS 26)
 
     func otherTabID(after id: UUID, excluding excludedID: UUID? = nil) -> UUID? {
         guard !tabs.isEmpty else { return nil }
@@ -155,9 +171,34 @@ final class TabManager: ObservableObject {
             layoutMode = .single
         } else {
             floatingTabID = nil
+            isFloatingMinimized = false
+            isFloatingMaximized = false
+            splitRatio = 0.5
             layoutMode = .splitVertical
             ensureSplitPanesValid()
         }
+        triggerLightHaptic()
+    }
+
+    func openInSplit(secondaryTabID: UUID) {
+        guard tabs.contains(where: { $0.id == secondaryTabID }) else { return }
+        let primaryID: UUID
+        if let cur = activeTabID, cur != secondaryTabID, tabs.contains(where: { $0.id == cur }) {
+            primaryID = cur
+        } else if let other = otherTabID(after: secondaryTabID, excluding: secondaryTabID), other != secondaryTabID {
+            primaryID = other
+        } else {
+            let created = createTab(select: false)
+            primaryID = created.id
+        }
+        floatingTabID = nil
+        isFloatingMinimized = false
+        isFloatingMaximized = false
+        splitPaneTabIDs = [primaryID, secondaryTabID]
+        splitRatio = 0.5
+        layoutMode = .splitVertical
+        isShowingGridOverlay = false
+        activeTabID = secondaryTabID
         triggerLightHaptic()
     }
 
@@ -173,9 +214,31 @@ final class TabManager: ObservableObject {
         }
     }
 
+    func openAsPopup(tabID: UUID) {
+        guard tabs.contains(where: { $0.id == tabID }) else { return }
+        if tabs.count < 2 {
+            let backgroundTab = createTab(select: false)
+            activeTabID = backgroundTab.id
+        } else if activeTabID == tabID {
+            if let other = otherTabID(after: tabID, excluding: tabID) {
+                activeTabID = other
+            }
+        }
+        if layoutMode == .splitVertical {
+            layoutMode = .single
+        }
+        floatingTabID = tabID
+        isFloatingMinimized = false
+        isFloatingMaximized = false
+        isShowingGridOverlay = false
+        triggerLightHaptic()
+    }
+
     func toggleFloatingTab() {
         if floatingTabID != nil {
             floatingTabID = nil
+            isFloatingMinimized = false
+            isFloatingMaximized = false
         } else {
             if tabs.count < 2 {
                 let created = createTab(select: false)
@@ -186,6 +249,8 @@ final class TabManager: ObservableObject {
             if layoutMode == .splitVertical {
                 layoutMode = .single
             }
+            isFloatingMinimized = false
+            isFloatingMaximized = false
             isShowingGridOverlay = false
         }
         triggerLightHaptic()
@@ -202,6 +267,8 @@ final class TabManager: ObservableObject {
     func expandFloatingTab() {
         guard let floatID = floatingTabID else { return }
         floatingTabID = nil
+        isFloatingMinimized = false
+        isFloatingMaximized = false
         layoutMode = .single
         isShowingGridOverlay = false
         selectTab(floatID)
@@ -210,6 +277,8 @@ final class TabManager: ObservableObject {
 
     func closeFloatingTab() {
         floatingTabID = nil
+        isFloatingMinimized = false
+        isFloatingMaximized = false
         triggerLightHaptic()
     }
 

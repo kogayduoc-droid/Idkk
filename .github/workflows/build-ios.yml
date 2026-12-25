@@ -76,7 +76,7 @@ jobs:
           file "$APP_PATH/MultiTab"
           plutil -lint "$APP_PATH/Info.plist"
 
-          VERSION_LABEL="v1.1.0"
+          VERSION_LABEL="v2.0.0"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_LABEL="${GITHUB_REF_NAME}"
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.release_tag }}" ]; then
@@ -115,6 +115,6 @@ jobs:
             gh release upload "$TAG" "$IPA" --clobber
           else
             gh release create "$TAG" "$IPA" \
-              --title "MultiTab iOS $TAG" \
-              --notes "MultiTab iOS $TAG — Trình duyệt chạy đa tab Liquid Glass tối giản kết hợp trọn bộ tính năng chuẩn Orion Browser (tách Cookie đa tài khoản, Chia đôi màn hình, Tab nổi PiP, Lưới 2×2/2×3, Chặn quảng cáo WebKit native, Chế độ Đọc, Dark Mode Web, Background Audio). Cài bằng TrollStore, AltStore, SideStore, Sideloadly hoặc ESign."
+              --title "MultiTab iOS $TAG — GlassWeb Liquid Glass iOS 26" \
+              --notes "MultiTab iOS $TAG — Giao diện GlassWeb Liquid Glass iOS 26 (4 hình nền kính lỏng, thanh điều hướng nổi tách cụm ở đáy, Chia màn hình kéo giãn được, Cửa sổ Pop-up đèn giao thông thu gọn thành chip, Trình chuyển tab Tab/Ẩn danh, Ngăn kéo Menu nhanh) kết hợp trọn bộ tính năng Đa Tab & Orion Browser. Cài bằng TrollStore, AltStore, SideStore, Sideloadly hoặc ESign."
           fi

@@ -9,20 +9,26 @@ struct AppSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Giao diện Liquid Glass & Bố cục") {
-                    Toggle("Hiển thị thanh tab ngang phía trên", isOn: $tabManager.preferences.showTopTabStrip)
-
+                Section("Giao diện GlassWeb iOS 26") {
                     Picker("Giao diện ứng dụng", selection: $tabManager.preferences.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in
                             Text(appearance.displayName).tag(appearance)
                         }
                     }
 
-                    Picker("Kiểu trình quản lý tab", selection: $tabManager.preferences.tabSwitcherStyle) {
-                        ForEach(TabSwitcherStyle.allCases) { style in
-                            Label(style.displayName, systemImage: style.systemImage).tag(style)
+                    Picker("Hình nền kính lỏng", selection: $tabManager.preferences.wallpaper) {
+                        ForEach(GlassWallpaper.allCases) { wp in
+                            Text("\(wp.displayName) (\(wp.tagLabel))").tag(wp)
                         }
                     }
+
+                    Picker("Hướng chia màn hình (iPad)", selection: $tabManager.preferences.splitOrientation) {
+                        ForEach(SplitOrientation.allCases) { ori in
+                            Text(ori.displayName).tag(ori)
+                        }
+                    }
+
+                    Toggle("Hiển thị thanh tab ngang phía trên", isOn: $tabManager.preferences.showTopTabStrip)
 
                     Toggle("Phản hồi rung (Haptics) khi vuốt chuyển tab", isOn: $tabManager.preferences.hapticFeedbackEnabled)
                 }
@@ -84,7 +90,7 @@ struct AppSettingsSheet: View {
                 }
 
                 Section("Thông tin") {
-                    LabeledContent("Phiên bản", value: "1.1.0 (Liquid Glass + Orion)")
+                    LabeledContent("Phiên bản", value: "2.0.0 (GlassWeb iOS 26)")
                     LabeledContent("Động cơ", value: "Native WebKit + Content Blocker")
                     LabeledContent("Tab đang mở", value: "\(tabManager.tabs.count)")
                 }

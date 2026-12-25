@@ -1,21 +1,21 @@
 import SwiftUI
 
-/// Màn hình chính theo đúng thiết kế Liquid Glass tối giản (nền pastel mesh, nút + & thanh tìm kiếm mở rộng ở đỉnh,
-/// thẻ trang web bo góc 28pt, lưới "Các tab" trực tiếp, Chia đôi có "Đổi tab", "Tab nổi" PiP kéo thả được,
-/// khay "Thêm" nổi và thanh công cụ 5 nút ở đáy), tích hợp trọn bộ tính năng Orion Browser & Đa Tab.
+/// Màn hình chính chuẩn GlassWeb Browser — Liquid Glass iOS 26:
+/// Duyệt web tràn viền trên 4 hình nền kính lỏng, thanh điều hướng nổi tách cụm ở đáy,
+/// Chia màn hình kéo giãn được, Cửa sổ Pop-up đèn giao thông thu gọn thành chip,
+/// Trình chuyển Tab kính mờ (Tab / Ẩn danh) và Ngăn kéo Menu nhanh + Hình nền.
 struct MainBrowserView: View {
     @ObservedObject var tabManager: TabManager
 
-    @State private var isSearching = false
-    @State private var showMore = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var drawerPage: GlassDrawerPage?
     @State private var showingBatchSheet = false
-    @State private var showingLibrary = false
     @State private var showingAppSettings = false
     @State private var showingFindBar = false
     @State private var settingsTargetTab: WebViewInstance?
     @State private var readerArticle: ReaderArticle?
     @State private var sharePayload: SharePayload?
-    @State private var statusNote: String?
+    @State private var toastMessage: String?
 
     private struct SharePayload: Identifiable {
         let id = UUID()
@@ -23,33 +23,17 @@ struct MainBrowserView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            // Nền pastel mesh 4 góc chuẩn mockup
-            PastelMeshBackground()
+        GeometryReader { geo in
+            ZStack {
+                // Hình nền kính lỏng 4 chủ đề (tự chuyển Kính Khói khi ở tab Ẩn danh)
+                GlassWallpaperView(
+                    wallpaper: tabManager.preferences.wallpaper,
+                    isPrivateMode: tabManager.isPrivateModeActive
+                )
 
-            VStack(spacing: 0) {
-                if !tabManager.isFocusMode {
-                    // Banner giữ sáng màn hình nếu bật
-                    if tabManager.keepScreenAwake {
-                        HStack(spacing: 6) {
-                            Image(systemName: "sun.max.fill")
-                                .font(.caption2)
-                                .foregroundColor(.orange)
-                            Text("Giữ sáng màn hình • \(tabManager.tabs.count) tab đang chạy")
-                                .font(.caption2.weight(.medium))
-                                .foregroundColor(.primary.opacity(0.8))
-                            Spacer()
-                            Button("Tắt") {
-                                tabManager.keepScreenAwake = false
-                            }
-                            .font(.caption2.weight(.bold))
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 4)
-                    }
-
-                    // Thanh tab ngang tuỳ chọn (tắt mặc định để giữ đúng giao diện tối giản của mockup)
-                    if tabManager.preferences.showTopTabStrip {
+                // Khu vực nội dung chính tràn viền
+                VStack(spacing: 0) {
+                    if !tabManager.isFocusMode && tabManager.preferences.showTopTabStrip {
                         TabStripView(
                             tabManager: tabManager,
                             onOpenSettings: { tab in settingsTargetTab = tab },
@@ -57,241 +41,211 @@ struct MainBrowserView: View {
                         )
                     }
 
-                    // Thanh đỉnh Liquid Glass: Nút + tròn (44×44) + Domain Pill + Thanh tìm kiếm mở rộng
-                    LiquidTopHeaderBar(
+                    Group {
+                        if tabManager.layoutMode == .single {
+                            SingleTabWebStack(
+                                tabManager: tabManager,
+                                onOpenBatchSheet: { showingBatchSheet = true },
+                                onOpenBookmarks: {
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                        drawerPage = .bookmarks
+                                    }
+                                }
+                            )
+                        } else {
+                            MultiGridView(
+                                tabManager: tabManager,
+                                onOpenSettings: { tab in settingsTargetTab = tab },
+                                onOpenBatchSheet: { showingBatchSheet = true },
+                                onOpenBookmarks: {
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                        drawerPage = .bookmarks
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo di chuyển + resize)
+                if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
+                    FloatingTabPiPView(
                         tabManager: tabManager,
-                        activeTab: tabManager.activeTab,
-                        isSearching: $isSearching,
-                        onOpenWebsiteSettings: {
-                            settingsTargetTab = tabManager.activeTab
-                        },
-                        onOpenBatchSheet: {
-                            showingBatchSheet = true
-                        },
-                        onSearchSubmit: { query in
-                            showMore = false
-                            if tabManager.isShowingGridOverlay {
-                                tabManager.createTab(
-                                    urlString: BrowserTabConfig.normalizeInputToURL(
-                                        query,
-                                        searchEngine: tabManager.preferences.searchEngine
-                                    ).absoluteString,
-                                    select: true
-                                )
-                            } else if let active = tabManager.activeTab {
-                                active.load(input: query)
-                            } else {
-                                tabManager.createTab(urlString: query, select: true)
+                        tab: floatTab,
+                        containerSize: geo.size,
+                        onOpenSettings: { tab in settingsTargetTab = tab },
+                        onOpenBatchSheet: { showingBatchSheet = true },
+                        onOpenBookmarks: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                drawerPage = .bookmarks
                             }
                         }
                     )
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
+                    .zIndex(30)
                 }
 
-                // Dòng thông báo trạng thái nhẹ nhàng (role="status" như mockup)
-                if let statusNote, !tabManager.isFocusMode {
-                    Text(statusNote)
-                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                        .foregroundColor(.primary.opacity(0.75))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 4)
-                        .transition(.opacity)
-                }
+                // Khối đáy: Chip Pop-up thu gọn + Toast + Find Bar + Thanh điều hướng nổi tách cụm
+                VStack(spacing: 8) {
+                    Spacer()
 
-                // Vùng nội dung chính: Lưới Các tab | Trang đơn bo 28pt | Chia đôi / Lưới đa tab
-                Group {
-                    if tabManager.isShowingGridOverlay {
-                        InlineTabGridView(
-                            tabManager: tabManager,
-                            onOpenSettings: { tab in settingsTargetTab = tab },
-                            onOpenBatchSheet: { showingBatchSheet = true }
+                    // Chip Pop-up thu gọn (khi bấm chấm Vàng trên Pop-up)
+                    if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
+                        MinimizedPopupChipView(
+                            tab: floatTab,
+                            onRestore: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                    tabManager.isFloatingMinimized = false
+                                }
+                            },
+                            onClose: {
+                                tabManager.closeFloatingTab()
+                            }
                         )
-                    } else if tabManager.layoutMode == .single {
-                        SingleTabWebStack(
-                            tabManager: tabManager,
-                            onOpenBatchSheet: { showingBatchSheet = true },
-                            onOpenLibrary: { showingLibrary = true }
-                        )
-                        .liquidGlass(cornerRadius: tabManager.isFocusMode ? 0 : 28, shadowRadius: tabManager.isFocusMode ? 0 : 12)
-                    } else {
-                        MultiGridView(
-                            tabManager: tabManager,
-                            onOpenSettings: { tab in settingsTargetTab = tab },
-                            onOpenBatchSheet: { showingBatchSheet = true },
-                            onOpenLibrary: { showingLibrary = true }
-                        )
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                }
-                .padding(.horizontal, tabManager.isFocusMode ? 0 : 14)
-                .padding(.top, tabManager.isFocusMode ? 0 : 4)
-                .padding(.bottom, tabManager.isFocusMode ? 0 : 10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Thanh Tìm trong trang (Find on Page)
-                if showingFindBar, let activeTab = tabManager.activeTab {
-                    FindOnPageBar(tab: activeTab, isPresented: $showingFindBar)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 6)
-                }
+                    // Toast kính lỏng nổi
+                    if let toastMessage {
+                        Text(toastMessage)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.primary)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
 
-                // Khay "Thêm" nổi phía trên thanh công cụ (Chia đôi, Tab nổi, Chia sẻ, Lưu + Orion tools)
-                if showMore && !tabManager.isFocusMode {
-                    HStack {
-                        Spacer()
-                        LiquidMorePopoverBar(
+                    // Thanh Tìm trong trang
+                    if showingFindBar, let activeTab = tabManager.activeTab {
+                        FindOnPageBar(tab: activeTab, isPresented: $showingFindBar)
+                            .padding(.horizontal, 12)
+                    }
+
+                    // Split Floating Bottom Dock
+                    if !tabManager.isFocusMode && !tabManager.isShowingGridOverlay {
+                        GlassBottomDock(
                             tabManager: tabManager,
                             activeTab: tabManager.activeTab,
-                            onSplitToggle: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                    showMore = false
-                                    tabManager.toggleSplitView()
+                            onToggleTabs: {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                                    drawerPage = nil
+                                    tabManager.captureActiveThumbnails()
+                                    tabManager.isShowingGridOverlay.toggle()
                                 }
                             },
-                            onFloatingToggle: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                    showMore = false
-                                    tabManager.toggleFloatingTab()
+                            onToggleMenu: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                    drawerPage = (drawerPage == nil) ? .menu : nil
                                 }
                             },
-                            onShare: {
-                                showMore = false
-                                if let activeTab = tabManager.activeTab,
-                                   !activeTab.config.isStartPage,
-                                   let url = activeTab.currentURL ?? URL(string: activeTab.config.urlString) {
-                                    sharePayload = SharePayload(items: [url])
-                                } else {
-                                    showStatus("Mở một trang web để chia sẻ liên kết.")
-                                }
+                            onOpenWebsiteSettings: {
+                                settingsTargetTab = tabManager.activeTab
                             },
-                            onSaveBookmark: {
-                                showMore = false
-                                if let activeTab = tabManager.activeTab, !activeTab.config.isStartPage {
-                                    let added = tabManager.toggleBookmark(for: activeTab)
-                                    showStatus(added ? "Đã lưu vào dấu trang." : "Đã bỏ lưu khỏi dấu trang.")
-                                } else {
-                                    showStatus("Mở một trang web trước khi lưu dấu trang.")
-                                }
-                            },
-                            onGrid2x2: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                    showMore = false
-                                    tabManager.isShowingGridOverlay = false
-                                    tabManager.floatingTabID = nil
-                                    tabManager.layoutMode = (tabManager.layoutMode == .grid2x2) ? .single : .grid2x2
-                                }
-                            },
-                            onBatchOpen: {
-                                showMore = false
+                            onOpenBatchSheet: {
                                 showingBatchSheet = true
                             },
-                            onReaderMode: {
-                                showMore = false
-                                if let activeTab = tabManager.activeTab {
-                                    openReaderMode(for: activeTab)
-                                }
-                            },
-                            onFindOnPage: {
-                                showMore = false
-                                if let activeTab = tabManager.activeTab, !activeTab.config.isStartPage {
-                                    showingFindBar = true
-                                } else {
-                                    showStatus("Mở một trang web để tìm kiếm nội dung.")
-                                }
-                            },
-                            onLibrary: {
-                                showMore = false
-                                showingLibrary = true
-                            },
-                            onFocusMode: {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    showMore = false
-                                    tabManager.isShowingGridOverlay = false
-                                    tabManager.isFocusMode = true
-                                }
-                            },
-                            onExportPDF: {
-                                showMore = false
-                                if let activeTab = tabManager.activeTab {
-                                    exportPDF(for: activeTab)
-                                }
-                            },
-                            onAppSettings: {
-                                showMore = false
-                                showingAppSettings = true
-                            }
+                            onShowToast: showToast
                         )
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 8)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+                .zIndex(40)
+
+                // Nút thoát Chế độ Tràn viền (Focus Mode)
+                if tabManager.isFocusMode {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    tabManager.isFocusMode = false
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                    Text("Thoát toàn màn hình")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .foregroundColor(.primary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
+                                .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 10)
+                            }
+                            .padding(.trailing, 14)
+                            .padding(.bottom, 16)
+                        }
+                    }
+                    .zIndex(45)
                 }
 
-                // Thanh công cụ nổi Liquid Glass 5 nút chuẩn mockup: Lùi | Tiến | Tải lại | Các tab | Thêm
-                if !tabManager.isFocusMode {
-                    LiquidBottomDock(
+                // Lớp phủ Quản lý Tab (Tab / Ẩn danh + Chia / Pop-up)
+                if tabManager.isShowingGridOverlay {
+                    InlineTabGridView(
                         tabManager: tabManager,
-                        activeTab: tabManager.activeTab,
-                        showMore: $showMore,
-                        onReload: {
-                            showMore = false
-                            if let activeTab = tabManager.activeTab {
-                                activeTab.reload()
-                                showStatus("Đang tải lại \(activeTab.displayTitle)...")
+                        onOpenSettings: { tab in
+                            tabManager.isShowingGridOverlay = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                                settingsTargetTab = tab
                             }
                         },
-                        onToggleGrid: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                showMore = false
-                                isSearching = false
-                                if !tabManager.isShowingGridOverlay {
-                                    tabManager.captureActiveThumbnails()
-                                }
-                                tabManager.isShowingGridOverlay.toggle()
+                        onOpenBatchSheet: {
+                            tabManager.isShowingGridOverlay = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                                showingBatchSheet = true
                             }
-                            tabManager.triggerLightHaptic()
+                        },
+                        onDismiss: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                tabManager.isShowingGridOverlay = false
+                            }
                         }
                     )
+                    .transition(.opacity)
+                    .zIndex(65)
                 }
-            }
 
-            // Cửa sổ "Tab nổi" (PiP Live WebView) nổi ở góc dưới phải phía trên thanh công cụ
-            if let floatTab = tabManager.floatingTab, !tabManager.isShowingGridOverlay {
-                FloatingTabPiPView(
+                // Ngăn kéo Menu nhanh / Cài đặt hình nền / Dấu trang / Lịch sử
+                GlassQuickDrawer(
                     tabManager: tabManager,
-                    tab: floatTab,
-                    onOpenSettings: { tab in settingsTargetTab = tab }
+                    currentPage: $drawerPage,
+                    onOpenBatchSheet: { showingBatchSheet = true },
+                    onOpenWebsiteSettings: { settingsTargetTab = tabManager.activeTab },
+                    onOpenReaderMode: {
+                        if let activeTab = tabManager.activeTab {
+                            openReaderMode(for: activeTab)
+                        }
+                    },
+                    onOpenFindOnPage: {
+                        if let activeTab = tabManager.activeTab, !activeTab.config.isStartPage {
+                            showingFindBar = true
+                        } else {
+                            showToast("Mở một trang web để tìm kiếm nội dung")
+                        }
+                    },
+                    onExportPDF: {
+                        if let activeTab = tabManager.activeTab {
+                            exportPDF(for: activeTab)
+                        }
+                    },
+                    onShareCurrentURL: {
+                        if let activeTab = tabManager.activeTab,
+                           !activeTab.config.isStartPage,
+                           let url = activeTab.currentURL ?? URL(string: activeTab.config.urlString) {
+                            sharePayload = SharePayload(items: [url])
+                        } else {
+                            showToast("Mở một trang web để chia sẻ liên kết")
+                        }
+                    },
+                    onOpenFullSettings: { showingAppSettings = true },
+                    onShowToast: showToast
                 )
-                .padding(.trailing, 14)
-                .padding(.bottom, tabManager.isFocusMode ? 70 : (showMore ? 228 : 88))
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
-            }
-
-            // Nút thoát Chế độ Tràn viền (Focus Mode)
-            if tabManager.isFocusMode {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        tabManager.isFocusMode = false
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                        Text("Thoát toàn màn hình")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundColor(.primary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .liquidGlass(cornerRadius: 20, shadowRadius: 8)
-                }
-                .padding(.trailing, 14)
-                .padding(.bottom, 16)
+                .zIndex(60)
             }
         }
         .sheet(isPresented: $showingBatchSheet) {
             BatchOpenSheet(tabManager: tabManager)
-        }
-        .sheet(isPresented: $showingLibrary) {
-            LibrarySheet(tabManager: tabManager)
         }
         .sheet(isPresented: $showingAppSettings) {
             AppSettingsSheet(tabManager: tabManager)
@@ -324,41 +278,41 @@ struct MainBrowserView: View {
 
     private func openReaderMode(for tab: WebViewInstance) {
         guard !tab.config.isStartPage else {
-            showStatus("Mở một bài viết trước khi dùng Chế độ Đọc.")
+            showToast("Mở một bài viết trước khi dùng Chế độ Đọc")
             return
         }
         Task {
             if let article = await ReaderModeExtractor.extract(from: tab.webView) {
                 readerArticle = article
             } else {
-                showStatus("Trang này không đủ văn bản cho Chế độ Đọc.")
+                showToast("Trang này không đủ văn bản cho Chế độ Đọc")
             }
         }
     }
 
     private func exportPDF(for tab: WebViewInstance) {
         guard !tab.config.isStartPage else {
-            showStatus("Mở một trang web trước khi xuất PDF.")
+            showToast("Mở một trang web trước khi xuất PDF")
             return
         }
-        showStatus("Đang tạo file PDF toàn trang...")
+        showToast("Đang tạo file PDF toàn trang...")
         Task {
             if let url = await tab.exportFullPagePDF() {
                 sharePayload = SharePayload(items: [url])
             } else {
-                showStatus("Không thể xuất PDF cho trang này.")
+                showToast("Không thể xuất PDF cho trang này")
             }
         }
     }
 
-    private func showStatus(_ message: String) {
+    private func showToast(_ message: String) {
         withAnimation(.easeInOut(duration: 0.18)) {
-            statusNote = message
+            toastMessage = message
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
             withAnimation(.easeInOut(duration: 0.25)) {
-                if statusNote == message {
-                    statusNote = nil
+                if toastMessage == message {
+                    toastMessage = nil
                 }
             }
         }
@@ -366,25 +320,24 @@ struct MainBrowserView: View {
 }
 
 /// Giữ toàn bộ các tab đang mở sống song song trong ZStack để chuyển tab tức thì không bị tải lại.
-/// Tránh tranh chấp superview nếu tab đó đang được hiển thị trong cửa sổ "Tab nổi" (PiP).
 private struct SingleTabWebStack: View {
     @ObservedObject var tabManager: TabManager
     let onOpenBatchSheet: () -> Void
-    let onOpenLibrary: () -> Void
+    let onOpenBookmarks: () -> Void
 
     var body: some View {
         ZStack {
             ForEach(tabManager.tabs) { tab in
                 let isSelected = tab.id == tabManager.activeTabID
-                let isInFloatingPiP = tab.id == tabManager.floatingTabID
+                let isInFloatingPiP = tab.id == tabManager.floatingTabID && !tabManager.isFloatingMinimized
 
                 if isInFloatingPiP {
                     if isSelected {
                         VStack(spacing: 12) {
-                            Image(systemName: "pip.fill")
+                            Image(systemName: "macwindow.on.rectangle")
                                 .font(.largeTitle)
                                 .foregroundColor(.accentColor)
-                            Text("\"\(tab.displayTitle)\" đang mở ở Tab nổi")
+                            Text("\"\(tab.displayTitle)\" đang mở ở cửa sổ Pop-up")
                                 .font(.headline)
                             Button("Đưa lại màn hình chính") {
                                 tabManager.expandFloatingTab()
@@ -398,7 +351,7 @@ private struct SingleTabWebStack: View {
                         tabManager: tabManager,
                         tab: tab,
                         onOpenBatchSheet: onOpenBatchSheet,
-                        onOpenLibrary: onOpenLibrary
+                        onOpenBookmarks: onOpenBookmarks
                     )
                     .opacity(isSelected ? 1 : 0)
                     .allowsHitTesting(isSelected)
@@ -413,19 +366,20 @@ private struct SingleTabContentView: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var tab: WebViewInstance
     let onOpenBatchSheet: () -> Void
-    let onOpenLibrary: () -> Void
+    let onOpenBookmarks: () -> Void
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .top) {
             if tab.config.isStartPage {
                 StartPageView(
                     tabManager: tabManager,
                     tab: tab,
                     onOpenBatchSheet: onOpenBatchSheet,
-                    onOpenLibrary: onOpenLibrary
+                    onOpenBookmarks: onOpenBookmarks
                 )
             } else {
                 WebViewContainer(webView: tab.webView)
+                    .ignoresSafeArea(edges: .bottom)
             }
 
             if let errorMessage = tab.lastError, !tab.config.isStartPage {
@@ -441,9 +395,10 @@ private struct SingleTabContentView: View {
                     }
                     .font(.caption.weight(.bold))
                 }
-                .padding(10)
-                .liquidGlass(cornerRadius: 14, shadowRadius: 6)
                 .padding(12)
+                .liquidGlass(tier: .strong, cornerRadius: 16, shadowRadius: 8)
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
             }
         }
     }

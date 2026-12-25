@@ -124,12 +124,64 @@ enum DeepLinkPolicy: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// 4 hình nền chuẩn GlassWeb Liquid Glass iOS 26
+enum GlassWallpaper: String, Codable, CaseIterable, Identifiable {
+    case lightSilk = "light-silk"
+    case oceanMist = "ocean-mist"
+    case darkAurora = "dark-aurora"
+    case privateIndigo = "private-indigo"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .lightSilk: return "Lụa Kính"
+        case .oceanMist: return "Sương Biển"
+        case .darkAurora: return "Cực Quang Đêm"
+        case .privateIndigo: return "Kính Khói"
+        }
+    }
+
+    var tagLabel: String {
+        switch self {
+        case .lightSilk: return "Sáng"
+        case .oceanMist: return "Trung tính"
+        case .darkAurora: return "Tối"
+        case .privateIndigo: return "Riêng tư"
+        }
+    }
+
+    var prefersDarkTheme: Bool {
+        switch self {
+        case .darkAurora, .privateIndigo: return true
+        case .lightSilk, .oceanMist: return false
+        }
+    }
+}
+
+/// Hướng chia đôi màn hình (Dọc trên iPhone, Ngang/Dọc trên iPad)
+enum SplitOrientation: String, Codable, CaseIterable, Identifiable {
+    case vertical
+    case horizontal
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .vertical: return "Chia dọc (Trên / Dưới)"
+        case .horizontal: return "Chia ngang (Trái / Phải)"
+        }
+    }
+}
+
 /// Cài đặt toàn cục của trình duyệt
 struct BrowserPreferences: Codable, Equatable {
     var searchEngine: SearchEngine = .google
     var toolbarPosition: ToolbarPosition = .bottom
     var showTopTabStrip: Bool = false
-    var appearance: AppAppearance = .system
+    var appearance: AppAppearance = .light
+    var wallpaper: GlassWallpaper = .lightSilk
+    var splitOrientation: SplitOrientation = .vertical
     var adBlockerEnabledByDefault: Bool = true
     var forceWebDarkModeGlobal: Bool = false
     var backgroundAudioEnabled: Bool = true
@@ -137,4 +189,23 @@ struct BrowserPreferences: Codable, Equatable {
     var tabSwitcherStyle: TabSwitcherStyle = .thumbnails
     var hapticFeedbackEnabled: Bool = true
     var defaultIsolationMode: SessionIsolationMode = .isolated
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        searchEngine = try c.decodeIfPresent(SearchEngine.self, forKey: .searchEngine) ?? .google
+        toolbarPosition = try c.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition) ?? .bottom
+        showTopTabStrip = try c.decodeIfPresent(Bool.self, forKey: .showTopTabStrip) ?? false
+        appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .light
+        wallpaper = try c.decodeIfPresent(GlassWallpaper.self, forKey: .wallpaper) ?? .lightSilk
+        splitOrientation = try c.decodeIfPresent(SplitOrientation.self, forKey: .splitOrientation) ?? .vertical
+        adBlockerEnabledByDefault = try c.decodeIfPresent(Bool.self, forKey: .adBlockerEnabledByDefault) ?? true
+        forceWebDarkModeGlobal = try c.decodeIfPresent(Bool.self, forKey: .forceWebDarkModeGlobal) ?? false
+        backgroundAudioEnabled = try c.decodeIfPresent(Bool.self, forKey: .backgroundAudioEnabled) ?? true
+        deepLinkPolicy = try c.decodeIfPresent(DeepLinkPolicy.self, forKey: .deepLinkPolicy) ?? .askBeforeOpening
+        tabSwitcherStyle = try c.decodeIfPresent(TabSwitcherStyle.self, forKey: .tabSwitcherStyle) ?? .thumbnails
+        hapticFeedbackEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? true
+        defaultIsolationMode = try c.decodeIfPresent(SessionIsolationMode.self, forKey: .defaultIsolationMode) ?? .isolated
+    }
 }

@@ -1,25 +1,36 @@
 import SwiftUI
 
-/// Chế độ Chia đôi (Split View với nút "Đổi tab" từng khung chuẩn mockup) và Lưới đa tab (2×2 / 2×3) trên nền Liquid Glass.
+/// Chế độ Chia màn hình kéo giãn được (Splitter Bar chuẩn GlassWeb iOS 26) và Lưới 2×2 / 2×3.
 struct MultiGridView: View {
     @ObservedObject var tabManager: TabManager
     let onOpenSettings: (WebViewInstance) -> Void
     let onOpenBatchSheet: () -> Void
-    let onOpenLibrary: () -> Void
+    let onOpenBookmarks: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var dragStartRatio: CGFloat?
 
     private let spacing: CGFloat = 8
 
+    private var useVerticalSplit: Bool {
+        if horizontalSizeClass == .compact {
+            return true
+        }
+        return tabManager.preferences.splitOrientation == .vertical
+    }
+
     var body: some View {
         if tabManager.layoutMode == .splitVertical {
-            splitTwoPaneView
+            resizableSplitView
         } else {
             multiTileGridView
         }
     }
 
-    // MARK: - Split View 2 khung dọc theo đúng mockup (mỗi khung có header pastel + nút "Đổi tab")
+    // MARK: - Resizable Split Screen (2 khung kính bo 24pt + thanh kéo Splitter ở giữa)
 
-    private var splitTwoPaneView: some View {
+    private var resizableSplitView: some View {
         let paneTabs: [WebViewInstance] = tabManager.splitPaneTabIDs.compactMap { tabManager.tab(for: $0) }
         let shownIDs = Set(paneTabs.map { $0.id })
         let hiddenTabs = tabManager.tabs.filter { !shownIDs.contains($0.id) && $0.id != tabManager.floatingTabID }
@@ -34,21 +45,132 @@ struct MultiGridView: View {
                 }
             }
 
-            VStack(spacing: spacing) {
-                ForEach(Array(paneTabs.enumerated()), id: \.offset) { paneIdx, tab in
-                    SplitPaneCard(
-                        tabManager: tabManager,
-                        tab: tab,
-                        isActive: tab.id == tabManager.activeTabID,
-                        onSelect: { tabManager.selectTab(tab.id) },
-                        onCycleTab: { tabManager.cycleSplitPane(at: paneIdx) },
-                        onExpand: { tabManager.focusTabInSingleMode(tab.id) },
-                        onSettings: { onOpenSettings(tab) },
-                        onOpenBatchSheet: onOpenBatchSheet,
-                        onOpenLibrary: onOpenLibrary
-                    )
+            GeometryReader { geo in
+                if paneTabs.count >= 2 {
+                    let primary = paneTabs[0]
+                    let secondary = paneTabs[1]
+                    let splitterThickness: CGFloat = 14
+
+                    if useVerticalSplit {
+                        let availableH = max(200, geo.size.height - splitterThickness)
+                        let firstH = availableH * tabManager.splitRatio
+                        let secondH = max(100, availableH - firstH)
+
+                        VStack(spacing: 0) {
+                            SplitPaneCard(
+                                tabManager: tabManager,
+                                tab: primary,
+                                isFocused: primary.id == tabManager.activeTabID,
+                                isSecondary: false,
+                                onSelect: { tabManager.selectTab(primary.id) },
+                                onCycleTab: { tabManager.cycleSplitPane(at: 0) },
+                                onOpenPopup: { tabManager.openAsPopup(tabID: primary.id) },
+                                onCloseSplit: { tabManager.toggleSplitView() },
+                                onSettings: { onOpenSettings(primary) },
+                                onOpenBatchSheet: onOpenBatchSheet,
+                                onOpenBookmarks: onOpenBookmarks
+                            )
+                            .frame(height: firstH)
+
+                            // Thanh kéo Splitter dọc
+                            ZStack {
+                                Capsule()
+                                    .fill(Color(hex: "#94A3B8")!.opacity(0.7))
+                                    .frame(width: 48, height: 4)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: splitterThickness)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture()
+                                    .onChanged { value in
+                                        if dragStartRatio == nil { dragStartRatio = tabManager.splitRatio }
+                                        if let start = dragStartRatio {
+                                            let delta = value.translation.height / availableH
+                                            tabManager.splitRatio = min(max(start + delta, 0.25), 0.75)
+                                        }
+                                    }
+                                    .onEnded { _ in dragStartRatio = nil }
+                            )
+
+                            SplitPaneCard(
+                                tabManager: tabManager,
+                                tab: secondary,
+                                isFocused: secondary.id == tabManager.activeTabID,
+                                isSecondary: true,
+                                onSelect: { tabManager.selectTab(secondary.id) },
+                                onCycleTab: { tabManager.cycleSplitPane(at: 1) },
+                                onOpenPopup: { tabManager.openAsPopup(tabID: secondary.id) },
+                                onCloseSplit: { tabManager.toggleSplitView() },
+                                onSettings: { onOpenSettings(secondary) },
+                                onOpenBatchSheet: onOpenBatchSheet,
+                                onOpenBookmarks: onOpenBookmarks
+                            )
+                            .frame(height: secondH)
+                        }
+                    } else {
+                        let availableW = max(200, geo.size.width - splitterThickness)
+                        let firstW = availableW * tabManager.splitRatio
+                        let secondW = max(100, availableW - firstW)
+
+                        HStack(spacing: 0) {
+                            SplitPaneCard(
+                                tabManager: tabManager,
+                                tab: primary,
+                                isFocused: primary.id == tabManager.activeTabID,
+                                isSecondary: false,
+                                onSelect: { tabManager.selectTab(primary.id) },
+                                onCycleTab: { tabManager.cycleSplitPane(at: 0) },
+                                onOpenPopup: { tabManager.openAsPopup(tabID: primary.id) },
+                                onCloseSplit: { tabManager.toggleSplitView() },
+                                onSettings: { onOpenSettings(primary) },
+                                onOpenBatchSheet: onOpenBatchSheet,
+                                onOpenBookmarks: onOpenBookmarks
+                            )
+                            .frame(width: firstW)
+
+                            // Thanh kéo Splitter ngang
+                            ZStack {
+                                Capsule()
+                                    .fill(Color(hex: "#94A3B8")!.opacity(0.7))
+                                    .frame(width: 4, height: 48)
+                            }
+                            .frame(width: splitterThickness)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture()
+                                    .onChanged { value in
+                                        if dragStartRatio == nil { dragStartRatio = tabManager.splitRatio }
+                                        if let start = dragStartRatio {
+                                            let delta = value.translation.width / availableW
+                                            tabManager.splitRatio = min(max(start + delta, 0.25), 0.75)
+                                        }
+                                    }
+                                    .onEnded { _ in dragStartRatio = nil }
+                            )
+
+                            SplitPaneCard(
+                                tabManager: tabManager,
+                                tab: secondary,
+                                isFocused: secondary.id == tabManager.activeTabID,
+                                isSecondary: true,
+                                onSelect: { tabManager.selectTab(secondary.id) },
+                                onCycleTab: { tabManager.cycleSplitPane(at: 1) },
+                                onOpenPopup: { tabManager.openAsPopup(tabID: secondary.id) },
+                                onCloseSplit: { tabManager.toggleSplitView() },
+                                onSettings: { onOpenSettings(secondary) },
+                                onOpenBatchSheet: onOpenBatchSheet,
+                                onOpenBookmarks: onOpenBookmarks
+                            )
+                            .frame(width: secondW)
+                        }
+                    }
                 }
             }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, horizontalSizeClass == .compact ? 116 : 86)
         }
     }
 
@@ -94,7 +216,7 @@ struct MultiGridView: View {
                                             onSettings: { onOpenSettings(tab) },
                                             onClose: { tabManager.closeTab(tab.id) },
                                             onOpenBatchSheet: onOpenBatchSheet,
-                                            onOpenLibrary: onOpenLibrary
+                                            onOpenBookmarks: onOpenBookmarks
                                         )
                                         .frame(width: cellWidth, height: cellHeight)
                                     } else {
@@ -104,13 +226,13 @@ struct MultiGridView: View {
                                             VStack(spacing: 6) {
                                                 Image(systemName: "plus.circle.fill")
                                                     .font(.system(size: 26))
-                                                    .foregroundColor(.accentColor)
+                                                    .foregroundColor(GlassTheme.accent(for: colorScheme))
                                                 Text("Thêm tab mới")
                                                     .font(.caption.weight(.medium))
                                                     .foregroundColor(.secondary)
                                             }
                                             .frame(width: cellWidth, height: cellHeight)
-                                            .liquidGlass(cornerRadius: 16, shadowRadius: 6)
+                                            .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
                                         }
                                         .buttonStyle(.plain)
                                     }
@@ -148,94 +270,88 @@ struct MultiGridView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .liquidGlass(cornerRadius: 14, shadowRadius: 6)
+                .liquidGlass(tier: .standard, cornerRadius: 16, shadowRadius: 6)
                 .padding(.top, 6)
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, horizontalSizeClass == .compact ? 116 : 86)
     }
 }
 
-/// Khung chia đôi màn hình theo đúng mockup: bo góc 18pt, header màu pastel, nút "Đổi tab" đậm nét + WebView sống.
+/// Khung chia đôi chuẩn GlassWeb: bo 24pt `.glass-surface`, viền focus màu xanh nhấn, header 40pt có Đổi tab / Pop-up / Đóng chia.
 private struct SplitPaneCard: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var tab: WebViewInstance
-    let isActive: Bool
+    let isFocused: Bool
+    let isSecondary: Bool
     let onSelect: () -> Void
     let onCycleTab: () -> Void
-    let onExpand: () -> Void
+    let onOpenPopup: () -> Void
+    let onCloseSplit: () -> Void
     let onSettings: () -> Void
     let onOpenBatchSheet: () -> Void
-    let onOpenLibrary: () -> Void
+    let onOpenBookmarks: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-
-    private var headerColor: Color {
-        TabPastelPalette.headerColor(
-            hex: tab.config.headerColorHex,
-            isPrivate: tab.config.isolationMode == .privateBrowsing,
-            colorScheme: colorScheme
-        )
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: tab.config.isolationMode.systemImage)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.primary.opacity(0.75))
+                Circle()
+                    .fill(isFocused ? GlassTheme.accent(for: colorScheme) : Color.secondary.opacity(0.4))
+                    .frame(width: 7, height: 7)
 
                 Text(tab.displayTitle)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
 
-                if tab.config.autoRefreshInterval > 0 {
-                    Text("\(tab.secondsUntilRefresh)s")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundColor(.green)
-                }
-
                 Spacer(minLength: 4)
-
-                Button {
-                    tab.reload()
-                } label: {
-                    Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary.opacity(0.75))
-                        .frame(width: 28, height: 38)
-                }
-                .buttonStyle(.plain)
-
-                Button(action: onSettings) {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.primary.opacity(0.75))
-                        .frame(width: 28, height: 38)
-                }
-                .buttonStyle(.plain)
-
-                Button(action: onExpand) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.primary.opacity(0.75))
-                        .frame(width: 28, height: 38)
-                }
-                .buttonStyle(.plain)
 
                 Button(action: onCycleTab) {
                     Text("Đổi tab")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 40)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(GlassTheme.accent(for: colorScheme))
+                        .padding(.horizontal, 8)
+                        .frame(height: 26)
+                        .background(GlassTheme.accent(for: colorScheme).opacity(0.12))
+                        .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
+
+                Button(action: onOpenPopup) {
+                    Image(systemName: "macwindow.on.rectangle")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mở Pop-up")
+
+                Button(action: onSettings) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+
+                if isSecondary {
+                    Button(action: onCloseSplit) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundColor(.secondary)
+                            .frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Đóng chia")
+                }
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 4)
-            .frame(height: 42)
-            .background(headerColor)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .overlay(Divider(), alignment: .bottom)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
 
@@ -244,8 +360,9 @@ private struct SplitPaneCard: View {
                     StartPageView(
                         tabManager: tabManager,
                         tab: tab,
+                        isPopup: true,
                         onOpenBatchSheet: onOpenBatchSheet,
-                        onOpenLibrary: onOpenLibrary
+                        onOpenBookmarks: onOpenBookmarks
                     )
                 } else {
                     WebViewContainer(webView: tab.webView)
@@ -254,16 +371,17 @@ private struct SplitPaneCard: View {
                 if tab.isLoading {
                     ProgressView(value: max(0.05, tab.estimatedProgress))
                         .progressViewStyle(.linear)
-                        .tint(.accentColor)
+                        .tint(GlassTheme.accent(for: colorScheme))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .liquidGlass(
-            cornerRadius: 18,
-            borderColor: isActive ? (colorScheme == .dark ? Color.white.opacity(0.75) : Color(hex: "#17181C")!.opacity(0.7)) : nil,
-            borderWidth: isActive ? 1.8 : 1,
-            shadowRadius: 10
+            tier: .surface,
+            cornerRadius: 24,
+            borderColor: isFocused ? GlassTheme.accent(for: colorScheme).opacity(0.75) : nil,
+            borderWidth: isFocused ? 2 : 1,
+            shadowRadius: 8
         )
     }
 }
@@ -277,27 +395,19 @@ private struct GridTabTile: View {
     let onSettings: () -> Void
     let onClose: () -> Void
     let onOpenBatchSheet: () -> Void
-    let onOpenLibrary: () -> Void
+    let onOpenBookmarks: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-
-    private var headerColor: Color {
-        TabPastelPalette.headerColor(
-            hex: tab.config.headerColorHex,
-            isPrivate: tab.config.isolationMode == .privateBrowsing,
-            colorScheme: colorScheme
-        )
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Image(systemName: tab.config.isolationMode.systemImage)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.primary.opacity(0.75))
+                    .foregroundColor(.secondary)
 
                 Text(tab.displayTitle)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
 
                 Spacer(minLength: 2)
@@ -308,9 +418,7 @@ private struct GridTabTile: View {
                         .foregroundColor(.green)
                 }
 
-                Button {
-                    tab.reload()
-                } label: {
+                Button { tab.reload() } label: {
                     Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise")
                         .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
@@ -334,14 +442,14 @@ private struct GridTabTile: View {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.primary)
+                        .foregroundColor(.secondary)
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 8)
-            .frame(height: 30)
-            .background(headerColor)
+            .frame(height: 32)
+            .overlay(Divider(), alignment: .bottom)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
 
@@ -350,8 +458,9 @@ private struct GridTabTile: View {
                     StartPageView(
                         tabManager: tabManager,
                         tab: tab,
+                        isPopup: true,
                         onOpenBatchSheet: onOpenBatchSheet,
-                        onOpenLibrary: onOpenLibrary
+                        onOpenBookmarks: onOpenBookmarks
                     )
                 } else {
                     WebViewContainer(webView: tab.webView)
@@ -360,13 +469,14 @@ private struct GridTabTile: View {
                 if tab.isLoading {
                     ProgressView(value: max(0.05, tab.estimatedProgress))
                         .progressViewStyle(.linear)
-                        .tint(.accentColor)
+                        .tint(GlassTheme.accent(for: colorScheme))
                 }
             }
         }
         .liquidGlass(
-            cornerRadius: 16,
-            borderColor: isActive ? (colorScheme == .dark ? Color.white : Color(hex: "#17181C")) : nil,
+            tier: .surface,
+            cornerRadius: 20,
+            borderColor: isActive ? GlassTheme.accent(for: colorScheme) : nil,
             borderWidth: isActive ? 2 : 1,
             shadowRadius: 8
         )

@@ -1,160 +1,227 @@
 import SwiftUI
 
-/// Cửa sổ "Tab nổi" (Picture-in-Picture Live WebView) theo đúng thiết kế mockup Liquid Glass:
-/// nổi phía trên thanh công cụ, có thể kéo di chuyển tự do, hỗ trợ "Đổi tab" và "Mở lớn".
+/// Cửa sổ nổi Pop-up chuẩn GlassWeb iOS 26:
+/// 3 chấm đèn giao thông (Đỏ đóng, Vàng thu gọn thành chip, Xanh phóng to), tên miền monospace,
+/// nút ↗ đưa về tab chính, kéo di chuyển tự do và tay nắm góc dưới phải để thay đổi kích thước.
 struct FloatingTabPiPView: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var tab: WebViewInstance
+    let containerSize: CGSize
     let onOpenSettings: (WebViewInstance) -> Void
+    let onOpenBatchSheet: () -> Void
+    let onOpenBookmarks: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var dragOffset: CGSize = .zero
+    @State private var windowWidth: CGFloat = 310
+    @State private var windowHeight: CGFloat = 380
     @State private var committedOffset: CGSize = .zero
+    @State private var dragOffset: CGSize = .zero
+    @State private var resizeStartSize: CGSize?
 
-    private var headerColor: Color {
-        TabPastelPalette.headerColor(
-            hex: tab.config.headerColorHex,
-            isPrivate: tab.config.isolationMode == .privateBrowsing,
-            colorScheme: colorScheme
-        )
+    private var effectiveWidth: CGFloat {
+        if tabManager.isFloatingMaximized {
+            return max(280, containerSize.width - 24)
+        }
+        return min(max(260, windowWidth), max(280, containerSize.width - 20))
+    }
+
+    private var effectiveHeight: CGFloat {
+        if tabManager.isFloatingMaximized {
+            return max(260, containerSize.height - 134)
+        }
+        return min(max(240, windowHeight), max(260, containerSize.height - 150))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Thanh tiêu đề pastel kéo di chuyển được + nút đóng ×
-            HStack(spacing: 6) {
-                Image(systemName: tab.config.isolationMode.systemImage)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.primary.opacity(0.75))
-
-                Text(tab.displayTitle)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Button {
-                    tab.reload()
-                } label: {
-                    Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.primary.opacity(0.75))
-                        .frame(width: 28, height: 34)
-                }
-                .buttonStyle(.plain)
-
+            // Thanh tiêu đề Pop-up 42pt với 3 chấm đèn giao thông
+            HStack(spacing: 7) {
                 Button {
                     tabManager.closeFloatingTab()
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.primary)
-                        .frame(width: 34, height: 36)
+                    Circle()
+                        .fill(GlassTheme.trafficRed)
+                        .frame(width: 13, height: 13)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Đóng tab nổi")
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
-            .frame(height: 38)
-            .background(headerColor)
-            .gesture(
-                DragGesture()
-                    .onChanged { value in
-                        dragOffset = value.translation
-                    }
-                    .onEnded { value in
-                        committedOffset.width = min(max(committedOffset.width + value.translation.width, -150), 14)
-                        committedOffset.height = min(max(committedOffset.height + value.translation.height, -380), 40)
-                        dragOffset = .zero
-                    }
-            )
+                .accessibilityLabel("Đóng")
 
-            // Nội dung WebView sống trực tiếp (hoặc thẻ tóm tắt Trang bắt đầu)
-            ZStack(alignment: .top) {
-                if tab.config.isStartPage {
-                    VStack(spacing: 8) {
-                        Spacer()
-                        Image(systemName: "sparkles")
-                            .font(.title3)
-                            .foregroundColor(.accentColor)
-                        Text("Xem nhanh \(tab.displayTitle) mà không rời trang.")
-                            .font(.system(size: 12, design: .rounded))
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 12)
-                        HStack(spacing: 6) {
-                            ForEach(tabManager.bookmarks.prefix(3)) { bm in
-                                Button(bm.title) {
-                                    tab.load(input: bm.urlString)
-                                }
-                                .font(.system(size: 10, weight: .semibold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(bm.tintColor.opacity(0.18))
-                                .foregroundColor(bm.tintColor)
-                                .clipShape(Capsule())
-                            }
-                        }
-                        Spacer()
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                        tabManager.isFloatingMinimized = true
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    WebViewContainer(webView: tab.webView)
+                    tabManager.triggerLightHaptic()
+                } label: {
+                    Circle()
+                        .fill(GlassTheme.trafficYellow)
+                        .frame(width: 13, height: 13)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Thu gọn")
 
-                if tab.isLoading {
-                    ProgressView(value: max(0.05, tab.estimatedProgress))
-                        .progressViewStyle(.linear)
-                        .tint(.accentColor)
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                        tabManager.isFloatingMaximized.toggle()
+                    }
+                    tabManager.triggerLightHaptic()
+                } label: {
+                    Circle()
+                        .fill(GlassTheme.trafficGreen)
+                        .frame(width: 13, height: 13)
                 }
-            }
-            .frame(height: 168)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Phóng to")
 
-            // Thanh 2 nút Đổi tab | Mở lớn đúng chuẩn mockup
-            HStack(spacing: 0) {
+                Text(tab.displayHost)
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+
                 Button {
                     tabManager.cycleFloatingTab()
                 } label: {
-                    Text("Đổi tab")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity, minHeight: 42)
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
                 }
                 .buttonStyle(.plain)
-
-                Divider().frame(height: 24)
+                .accessibilityLabel("Đổi tab nổi")
 
                 Button {
                     tabManager.expandFloatingTab()
                 } label: {
-                    Text("Mở lớn")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .background(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.35))
+                        .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Đưa về tab")
             }
-            .overlay(Divider(), alignment: .top)
+            .padding(.horizontal, 12)
+            .frame(height: 42)
+            .overlay(Divider(), alignment: .bottom)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture()
+                    .onChanged { value in
+                        guard !tabManager.isFloatingMaximized else { return }
+                        dragOffset = value.translation
+                    }
+                    .onEnded { value in
+                        guard !tabManager.isFloatingMaximized else { return }
+                        let maxX = max(20, (containerSize.width - effectiveWidth) / 2 + 40)
+                        let maxY = max(20, (containerSize.height - effectiveHeight) / 2)
+                        committedOffset.width = min(max(committedOffset.width + value.translation.width, -maxX), maxX)
+                        committedOffset.height = min(max(committedOffset.height + value.translation.height, -maxY), maxY)
+                        dragOffset = .zero
+                    }
+            )
+
+            // Nội dung WebView sống bên trong cửa sổ nổi
+            ZStack(alignment: .bottomTrailing) {
+                ZStack(alignment: .top) {
+                    if tab.config.isStartPage {
+                        StartPageView(
+                            tabManager: tabManager,
+                            tab: tab,
+                            isPopup: true,
+                            onOpenBatchSheet: onOpenBatchSheet,
+                            onOpenBookmarks: onOpenBookmarks
+                        )
+                    } else {
+                        WebViewContainer(webView: tab.webView)
+                    }
+
+                    if tab.isLoading {
+                        ProgressView(value: max(0.05, tab.estimatedProgress))
+                            .progressViewStyle(.linear)
+                            .tint(.accentColor)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Tay nắm góc dưới phải để thay đổi kích thước cửa sổ
+                if !tabManager.isFloatingMaximized {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                        .padding(6)
+                        .gesture(
+                            DragGesture()
+                                .onChanged { value in
+                                    if resizeStartSize == nil {
+                                        resizeStartSize = CGSize(width: windowWidth, height: windowHeight)
+                                    }
+                                    if let start = resizeStartSize {
+                                        windowWidth = min(max(260, start.width + value.translation.width), containerSize.width - 20)
+                                        windowHeight = min(max(240, start.height + value.translation.height), containerSize.height - 150)
+                                    }
+                                }
+                                .onEnded { _ in
+                                    resizeStartSize = nil
+                                }
+                        )
+                }
+            }
         }
-        .frame(width: 242)
-        .liquidGlass(cornerRadius: 18, shadowRadius: 18)
+        .frame(width: effectiveWidth, height: effectiveHeight)
+        .liquidGlass(tier: .strong, cornerRadius: 24, shadowRadius: 20)
         .offset(
-            x: committedOffset.width + dragOffset.width,
-            y: committedOffset.height + dragOffset.height
+            x: tabManager.isFloatingMaximized ? 0 : (committedOffset.width + dragOffset.width),
+            y: tabManager.isFloatingMaximized ? 0 : (committedOffset.height + dragOffset.height)
         )
         .contextMenu {
             Button { onOpenSettings(tab) } label: {
-                Label("Cài đặt tab nổi", systemImage: "slider.horizontal.3")
+                Label("Cài đặt trang web", systemImage: "slider.horizontal.3")
             }
             Button { tabManager.expandFloatingTab() } label: {
-                Label("Mở toàn màn hình", systemImage: "arrow.up.left.and.arrow.down.right")
+                Label("Đưa về tab chính", systemImage: "arrow.up.right")
             }
             Button(role: .destructive) { tabManager.closeFloatingTab() } label: {
-                Label("Đóng tab nổi", systemImage: "xmark.circle")
+                Label("Đóng cửa sổ nổi", systemImage: "xmark.circle")
             }
         }
+    }
+}
+
+/// Chip thu gọn nổi phía trên thanh điều hướng khi người dùng nhấn chấm Vàng thu nhỏ Pop-up.
+struct MinimizedPopupChipView: View {
+    @ObservedObject var tab: WebViewInstance
+    let onRestore: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onRestore) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(GlassTheme.trafficYellow)
+                        .frame(width: 8, height: 8)
+                    Text(tab.displayTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .frame(maxWidth: 160)
+                }
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .frame(height: 36)
+        .liquidGlass(tier: .standard, cornerRadius: 18, shadowRadius: 10)
     }
 }

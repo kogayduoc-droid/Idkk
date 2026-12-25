@@ -1,179 +1,214 @@
 import SwiftUI
 
-/// Màn hình lưới "Các tab" hiển thị trực tiếp ngay trên nền pastel Liquid Glass (theo đúng thiết kế mockup).
+/// Màn hình Quản lý Tab phủ kính mờ chuẩn GlassWeb iOS 26:
+/// Segmented pill `Tab (N) | Ẩn danh (M)` + nút `Xong`, lưới thẻ kính bo 24pt có ảnh chụp thật
+/// cùng 2 nút `Chia` (mở Chia đôi) và `Pop-up` (mở cửa sổ nổi) trên từng thẻ.
 struct InlineTabGridView: View {
     @ObservedObject var tabManager: TabManager
     let onOpenSettings: (WebViewInstance) -> Void
     let onOpenBatchSheet: () -> Void
+    let onDismiss: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var selectedFilter: TabFilter = .all
+    @State private var showingPrivateGroup: Bool = false
     @State private var confirmCloseAll = false
 
-    enum TabFilter: String, CaseIterable, Identifiable {
-        case all = "Tất cả"
-        case isolated = "Tách riêng"
-        case shared = "Chung"
-        case privateBrowsing = "Ẩn danh"
-        var id: String { rawValue }
-    }
+    private let columns = [GridItem(.adaptive(minimum: 165), spacing: 14)]
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
-
-    private var filteredTabs: [WebViewInstance] {
-        switch selectedFilter {
-        case .all:
-            return tabManager.tabs
-        case .isolated:
-            return tabManager.tabs.filter { $0.config.isolationMode == .isolated }
-        case .shared:
-            return tabManager.tabs.filter { $0.config.isolationMode == .shared }
-        case .privateBrowsing:
-            return tabManager.tabs.filter { $0.config.isolationMode == .privateBrowsing }
-        }
+    private var displayedTabs: [WebViewInstance] {
+        showingPrivateGroup ? tabManager.privateTabs : tabManager.normalTabs
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Tiêu đề "{count} tab đang mở" + nút tiện ích nhỏ gọn
-            HStack(spacing: 8) {
-                Text("\(tabManager.tabs.count) tab đang mở")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+        ZStack {
+            // Nền kính mờ phủ toàn màn hình giống `.tab-overlay`
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    colorScheme == .dark
+                        ? Color(hex: "#020617")!.opacity(0.62)
+                        : Color(hex: "#E2E8F0")!.opacity(0.45)
+                )
+                .ignoresSafeArea()
 
-                Spacer()
-
-                if !tabManager.recentlyClosedTabs.isEmpty {
-                    Button {
-                        tabManager.reopenLastClosedTab()
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(width: 32, height: 32)
-                            .liquidGlass(cornerRadius: 16, shadowRadius: 4)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Mở lại tab vừa đóng")
-                }
-
-                Button {
-                    tabManager.preferences.tabSwitcherStyle =
-                        (tabManager.preferences.tabSwitcherStyle == .thumbnails) ? .list : .thumbnails
-                } label: {
-                    Image(systemName: tabManager.preferences.tabSwitcherStyle == .thumbnails ? "list.bullet" : "square.grid.2x2")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                        .liquidGlass(cornerRadius: 16, shadowRadius: 4)
-                }
-                .buttonStyle(.plain)
-
-                Button(action: onOpenBatchSheet) {
-                    Image(systemName: "square.stack.3d.up")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                        .liquidGlass(cornerRadius: 16, shadowRadius: 4)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    confirmCloseAll = true
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.red)
-                        .frame(width: 32, height: 32)
-                        .liquidGlass(cornerRadius: 16, shadowRadius: 4)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 2)
-
-            // Bộ lọc nhóm phiên gọn
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(TabFilter.allCases) { filter in
-                        let selected = selectedFilter == filter
+            VStack(spacing: 0) {
+                // Thanh đỉnh: Segmented pill `Tab (N) | Ẩn danh (M)` + nút `Xong`
+                HStack(spacing: 10) {
+                    HStack(spacing: 4) {
                         Button {
-                            withAnimation(.easeInOut(duration: 0.16)) {
-                                selectedFilter = filter
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                showingPrivateGroup = false
                             }
                         } label: {
-                            Text(filter.rawValue)
-                                .font(.system(size: 12, weight: selected ? .bold : .medium, design: .rounded))
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 6)
-                                .foregroundColor(selected ? (colorScheme == .dark ? .black : .white) : .primary)
-                                .background(
-                                    selected
-                                        ? AnyShapeStyle(colorScheme == .dark ? Color.white : Color(hex: "#17181C")!)
-                                        : AnyShapeStyle(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.42))
-                                )
+                            Text("Tab (\(tabManager.normalTabs.count))")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(!showingPrivateGroup ? Color(hex: "#0F172A")! : .primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 34)
+                                .background(!showingPrivateGroup ? Color.white : Color.clear)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                showingPrivateGroup = true
+                            }
+                        } label: {
+                            Text("Ẩn danh (\(tabManager.privateTabs.count))")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(showingPrivateGroup ? .white : .primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 34)
+                                .background(showingPrivateGroup ? GlassTheme.privateAccent : Color.clear)
                                 .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
-                }
-            }
+                    .padding(4)
+                    .liquidGlass(tier: .standard, cornerRadius: 22, shadowRadius: 8)
 
-            // Nội dung lưới ảnh thẻ pastel hoặc danh sách gọn
-            ScrollView(showsIndicators: false) {
-                if filteredTabs.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "rectangle.stack.badge.plus")
-                            .font(.system(size: 32))
-                            .foregroundColor(.secondary)
-                        Text("Chưa có tab nào trong mục này")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        Button("Mở tab mới") {
-                            let mode: SessionIsolationMode = {
-                                switch selectedFilter {
-                                case .shared: return .shared
-                                case .privateBrowsing: return .privateBrowsing
-                                case .all, .isolated: return .isolated
-                                }
-                            }()
-                            tabManager.createTab(isolationMode: mode, select: true)
-                        }
-                        .buttonStyle(.borderedProminent)
+                    Spacer()
+
+                    Button(action: onDismiss) {
+                        Text("Xong")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(GlassTheme.accent(for: colorScheme))
+                            .padding(.horizontal, 18)
+                            .frame(height: 38)
+                            .liquidGlass(tier: .standard, cornerRadius: 19, shadowRadius: 8)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 48)
-                    .liquidGlass(cornerRadius: 20)
-                } else if tabManager.preferences.tabSwitcherStyle == .thumbnails {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(filteredTabs) { tab in
-                            PastelTabGridCard(
-                                tab: tab,
-                                isActive: tab.id == tabManager.activeTabID,
-                                onOpen: {
-                                    tabManager.focusTabInSingleMode(tab.id)
-                                },
-                                onClose: {
-                                    tabManager.closeTab(tab.id)
-                                },
-                                onPin: { tabManager.togglePinTab(tab.id) },
-                                onDuplicate: { tabManager.duplicateTab(tab, newIsolatedSession: true) },
-                                onSettings: { onOpenSettings(tab) }
-                            )
-                        }
-                    }
-                    .padding(.vertical, 4)
-                } else {
-                    VStack(spacing: 8) {
-                        ForEach(filteredTabs) { tab in
-                            PastelTabListCard(
-                                tab: tab,
-                                isActive: tab.id == tabManager.activeTabID,
-                                onOpen: { tabManager.focusTabInSingleMode(tab.id) },
-                                onClose: { tabManager.closeTab(tab.id) },
-                                onSettings: { onOpenSettings(tab) }
-                            )
-                        }
-                    }
-                    .padding(.vertical, 4)
+                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+
+                // Lưới thẻ tab bo 24pt
+                ScrollView(showsIndicators: false) {
+                    if displayedTabs.isEmpty {
+                        VStack(spacing: 14) {
+                            Image(systemName: showingPrivateGroup ? "eye.slash" : "rectangle.stack")
+                                .font(.system(size: 36))
+                                .foregroundColor(.secondary)
+                            Text(showingPrivateGroup ? "Chưa có tab Ẩn danh nào" : "Chưa có tab nào")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundColor(.secondary)
+                            Button(showingPrivateGroup ? "Mở tab Ẩn danh mới" : "Mở tab mới") {
+                                tabManager.createTab(
+                                    isolationMode: showingPrivateGroup ? .privateBrowsing : tabManager.preferences.defaultIsolationMode,
+                                    select: true
+                                )
+                                onDismiss()
+                            }
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                            .frame(height: 38)
+                            .background(showingPrivateGroup ? GlassTheme.privateAccent : GlassTheme.accent(for: colorScheme))
+                            .clipShape(Capsule())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 64)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(displayedTabs) { tab in
+                                let isActive = tab.id == tabManager.activeTabID
+                                    || (tabManager.layoutMode == .splitVertical && tabManager.splitPaneTabIDs.contains(tab.id))
+                                GlassTabCard(
+                                    tab: tab,
+                                    isActive: isActive,
+                                    onSelect: {
+                                        tabManager.focusTabInSingleMode(tab.id)
+                                        onDismiss()
+                                    },
+                                    onClose: {
+                                        tabManager.closeTab(tab.id)
+                                    },
+                                    onSplit: {
+                                        tabManager.openInSplit(secondaryTabID: tab.id)
+                                        onDismiss()
+                                    },
+                                    onPopup: {
+                                        tabManager.openAsPopup(tabID: tab.id)
+                                        onDismiss()
+                                    },
+                                    onPin: { tabManager.togglePinTab(tab.id) },
+                                    onDuplicate: { tabManager.duplicateTab(tab, newIsolatedSession: true) },
+                                    onSettings: { onOpenSettings(tab) }
+                                )
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.top, 4)
+                        .padding(.bottom, 96)
+                    }
+                }
+
+                // Thanh thao tác đáy của Tab Switcher
+                HStack(spacing: 10) {
+                    Button {
+                        confirmCloseAll = true
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(GlassTheme.trafficRed)
+                            .frame(width: 42, height: 42)
+                            .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                    }
+                    .buttonStyle(.plain)
+
+                    if !tabManager.recentlyClosedTabs.isEmpty {
+                        Button {
+                            tabManager.reopenLastClosedTab()
+                            onDismiss()
+                        } label: {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.primary)
+                                .frame(width: 42, height: 42)
+                                .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer()
+
+                    Button(action: onOpenBatchSheet) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.stack.3d.up")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Mở hàng loạt")
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundColor(.primary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 42)
+                        .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        let mode: SessionIsolationMode = showingPrivateGroup ? .privateBrowsing : tabManager.preferences.defaultIsolationMode
+                        tabManager.createTab(isolationMode: mode, select: true)
+                        onDismiss()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 44, height: 44)
+                            .background(showingPrivateGroup ? GlassTheme.privateAccent : GlassTheme.accent(for: colorScheme))
+                            .clipShape(Circle())
+                            .shadow(color: GlassTheme.accent(for: colorScheme).opacity(0.35), radius: 8, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
             }
+        }
+        .onAppear {
+            showingPrivateGroup = tabManager.isPrivateModeActive
         }
         .confirmationDialog("Đóng các tab đang mở?", isPresented: $confirmCloseAll, titleVisibility: .visible) {
             Button("Đóng tất cả (giữ tab ghim)", role: .destructive) {
@@ -187,110 +222,118 @@ struct InlineTabGridView: View {
     }
 }
 
-private struct PastelTabGridCard: View {
+private struct GlassTabCard: View {
     @ObservedObject var tab: WebViewInstance
     let isActive: Bool
-    let onOpen: () -> Void
+    let onSelect: () -> Void
     let onClose: () -> Void
+    let onSplit: () -> Void
+    let onPopup: () -> Void
     let onPin: () -> Void
     let onDuplicate: () -> Void
     let onSettings: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var headerColor: Color {
-        TabPastelPalette.headerColor(
-            hex: tab.config.headerColorHex,
-            isPrivate: tab.config.isolationMode == .privateBrowsing,
-            colorScheme: colorScheme
-        )
-    }
-
-    private var activeBorderColor: Color {
-        if !isActive {
-            return colorScheme == .dark ? Color.white.opacity(0.22) : Color.white.opacity(0.84)
-        }
-        return colorScheme == .dark ? Color.white : Color(hex: "#17181C")!
+    private var accentColor: Color {
+        tab.config.isolationMode == .privateBrowsing
+            ? GlassTheme.privateAccent
+            : GlassTheme.accent(for: colorScheme)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header màu pastel + nút đóng 44×44 chuẩn mockup
+            // Header monospace: tên miền + nút ×
             HStack(spacing: 5) {
                 if tab.config.isPinned {
                     Image(systemName: "pin.fill")
-                        .font(.system(size: 10))
+                        .font(.system(size: 9))
                         .foregroundColor(.orange)
                 }
+                Circle()
+                    .fill(tab.config.isolationMode == .isolated ? Color.purple : (tab.config.isolationMode == .privateBrowsing ? GlassTheme.privateAccent : Color.blue))
+                    .frame(width: 6, height: 6)
 
-                Image(systemName: tab.config.isolationMode.systemImage)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.primary.opacity(0.75))
-
-                Text(tab.displayTitle)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundColor(.primary)
+                Text(tab.displayHost)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundColor(.secondary)
                     .lineLimit(1)
 
-                Spacer(minLength: 2)
+                Spacer(minLength: 4)
 
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.primary)
-                        .frame(width: 40, height: 42)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Đóng tab")
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 2)
-            .frame(height: 42)
-            .background(headerColor)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .overlay(Divider(), alignment: .bottom)
 
-            // Khung preview 120pt (ảnh chụp thật của WebView hoặc nút Mở tab này)
-            Button(action: onOpen) {
-                ZStack(alignment: .bottomLeading) {
+            // Thân thẻ: ảnh chụp thật của WebView hoặc biểu tượng chữ cái 44×44 chuẩn GlassWeb
+            Button(action: onSelect) {
+                ZStack {
                     if let snapshot = tab.thumbnail, !tab.config.isStartPage {
                         Image(uiImage: snapshot)
                             .resizable()
                             .aspectRatio(contentMode: .fill)
-                            .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
+                            .frame(maxWidth: .infinity, minHeight: 116, maxHeight: 116)
                             .clipped()
                     } else {
-                        VStack(spacing: 6) {
-                            Spacer()
-                            Text(tab.config.isStartPage ? "Mở tab này" : tab.displayHost)
-                                .font(.system(size: 13, weight: .medium, design: .rounded))
-                                .foregroundColor(.secondary)
+                        VStack(spacing: 8) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(accentColor.gradient)
+                                    .frame(width: 44, height: 44)
+                                Text(String(tab.displayTitle.prefix(1)).uppercased())
+                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .foregroundColor(.white)
+                            }
+                            Text(tab.displayTitle)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.primary)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 10)
-                            Spacer()
                         }
-                        .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
+                        .frame(maxWidth: .infinity, minHeight: 116, maxHeight: 116)
                     }
-
-                    // Huy hiệu tự động reload / tắt tiếng / Desktop nếu bật
-                    HStack(spacing: 4) {
-                        if tab.config.autoRefreshInterval > 0 {
-                            Badge(text: "\(tab.secondsUntilRefresh)s", systemImage: "timer", color: .green)
-                        }
-                        if tab.config.userAgentPreset != .mobileSafari {
-                            Badge(text: tab.config.userAgentPreset.shortBadge, systemImage: tab.config.userAgentPreset.systemImage, color: .teal)
-                        }
-                        if tab.config.isMuted {
-                            Badge(text: "", systemImage: "speaker.slash.fill", color: .orange)
-                        }
-                    }
-                    .padding(6)
                 }
             }
             .buttonStyle(.plain)
+
+            // 2 nút hành động đáy thẻ: Chia | Pop-up
+            HStack(spacing: 6) {
+                Button(action: onSplit) {
+                    Text("Chia")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onPopup) {
+                    Text("Pop-up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
         .liquidGlass(
-            cornerRadius: 16,
-            borderColor: activeBorderColor,
+            tier: .strong,
+            cornerRadius: 24,
+            borderColor: isActive ? accentColor : nil,
             borderWidth: isActive ? 2 : 1,
             shadowRadius: 10
         )
@@ -312,68 +355,5 @@ private struct PastelTabGridCard: View {
                 Label("Đóng tab", systemImage: "xmark.circle")
             }
         }
-    }
-}
-
-private struct PastelTabListCard: View {
-    @ObservedObject var tab: WebViewInstance
-    let isActive: Bool
-    let onOpen: () -> Void
-    let onClose: () -> Void
-    let onSettings: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(
-                    TabPastelPalette.headerColor(
-                        hex: tab.config.headerColorHex,
-                        isPrivate: tab.config.isolationMode == .privateBrowsing,
-                        colorScheme: colorScheme
-                    )
-                )
-                .frame(width: 14, height: 14)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tab.displayTitle)
-                    .font(.system(size: 14, weight: isActive ? .bold : .medium, design: .rounded))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                Text(tab.displayHost)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            Button(action: onSettings) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(.plain)
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.primary)
-                    .frame(width: 32, height: 32)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .liquidGlass(
-            cornerRadius: 16,
-            borderColor: isActive ? (colorScheme == .dark ? .white : Color(hex: "#17181C")) : nil,
-            borderWidth: isActive ? 2 : 1,
-            shadowRadius: 6
-        )
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onOpen)
     }
 }
