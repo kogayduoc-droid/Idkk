@@ -461,6 +461,8 @@ final class TabManager: ObservableObject {
 
         if floatingTabID == id {
             floatingTabID = nil
+            isFloatingMinimized = false
+            isFloatingMaximized = false
         }
 
         if removed.config.isolationMode != .privateBrowsing && !removed.config.isStartPage && !removed.config.urlString.isEmpty {
@@ -492,9 +494,14 @@ final class TabManager: ObservableObject {
             return
         }
 
-        if activeTabID == id {
+        if activeTabID == id || activeTabID == nil || !tabs.contains(where: { $0.id == activeTabID }) {
             let nextIndex = min(index, tabs.count - 1)
-            activeTabID = tabs[nextIndex].id
+            let candidate = tabs[nextIndex].id
+            if candidate == floatingTabID, let other = otherTabID(after: candidate, excluding: floatingTabID) {
+                activeTabID = other
+            } else {
+                activeTabID = candidate
+            }
         }
 
         if layoutMode == .splitVertical {
@@ -507,6 +514,19 @@ final class TabManager: ObservableObject {
 
         if gridPageIndex >= totalGridPages {
             gridPageIndex = max(0, totalGridPages - 1)
+        }
+
+        // Ép WKWebView đang hiển thị vẽ lại ngay sau khi đóng tab để tuyệt đối không bị màn hình đen
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.activeTab?.webView.setNeedsLayout()
+            self.activeTab?.webView.setNeedsDisplay()
+            if self.layoutMode == .splitVertical {
+                for paneID in self.splitPaneTabIDs {
+                    self.tab(for: paneID)?.webView.setNeedsLayout()
+                    self.tab(for: paneID)?.webView.setNeedsDisplay()
+                }
+            }
         }
 
         saveSession()

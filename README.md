@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kogayduoc-droid/Idkk/releases/latest">
-    <img src="https://img.shields.io/badge/T%E1%BA%A3i_IPA-v2.2.0-7C3AED?style=for-the-badge&logo=apple&logoColor=white" alt="Tải IPA" />
+    <img src="https://img.shields.io/badge/T%E1%BA%A3i_IPA-v2.3.0-7C3AED?style=for-the-badge&logo=apple&logoColor=white" alt="Tải IPA" />
   </a>
   <img src="https://img.shields.io/badge/iOS-16.0+-0F172A?style=for-the-badge" alt="iOS 16+" />
   <img src="https://img.shields.io/badge/SwiftUI-WebKit-F97316?style=for-the-badge&logo=swift&logoColor=white" alt="SwiftUI" />
@@ -24,14 +24,14 @@
 
 ## Tính năng nổi bật
 
-- **Liquid Glass Neon (Tím sâu & Cam ấm)**: Kính mờ phản chiếu bóng gương, 5 hình nền chuyển động + chọn ảnh nền từ Thư viện, tuỳ chỉnh Màn hình chính và ẩn/hiện thanh điều hướng linh hoạt.
-- **Đa cửa sổ thực thụ**: Chia đôi màn hình tự thích ứng dọc/ngang khi xoay máy, Cửa sổ nổi **Pop-up** đèn giao thông (đóng / thu gọn chip / phóng to / kéo thả mượt) và lưới 2×2, 2×3.
+- **Liquid Glass Neon (Tím sâu & Cam ấm)**: Kính mờ phản chiếu bóng gương, 5 hình nền kính lỏng + chọn **Ảnh tĩnh / GIF / Video lặp** làm hình nền từ Thư viện, thanh tab ngang kính lỏng bo góc và ẩn/hiện thanh điều hướng linh hoạt.
+- **Đa cửa sổ thực thụ**: Chia đôi màn hình kéo giãn mượt không giật, Cửa sổ nổi **Pop-up** có thanh tìm kiếm độc lập và thu gọn thành **bong bóng chat nổi kiểu Messenger** tự hút mép màn hình, cùng lưới 2×2, 2×3.
 - **Đa tab & Đa tài khoản**: Tách Cookie riêng từng tab (`WKWebsiteDataStore`), Trình chuyển tab kính mờ phân tách **Tab / Ẩn danh**, mở hàng loạt 2–12 tab cùng lúc.
-- **Tiện ích chuẩn Orion**: Chặn quảng cáo & trình theo dõi gốc WebKit, Chế độ Đọc, Dark Mode cho trang web, Tìm trong trang, xuất PDF toàn trang, phát âm thanh nền, Auto-Refresh, đổi User-Agent và giữ sáng màn hình.
+- **Tiện ích chuẩn Orion & Tự kiểm tra cập nhật**: Chặn quảng cáo & trình theo dõi gốc WebKit, Chế độ Đọc, Dark Mode cho trang web, Tìm trong trang, xuất PDF toàn trang, phát âm thanh nền, Auto-Refresh, đổi User-Agent và **kiểm tra cập nhật trực tiếp từ GitHub**.
 
 ## Cài đặt (.ipa)
 
-1. Tải `MultiTab-v2.2.0.ipa` tại **[Releases](https://github.com/kogayduoc-droid/Idkk/releases/latest)**.
+1. Tải `MultiTab-v2.3.0.ipa` tại **[Releases](https://github.com/kogayduoc-droid/Idkk/releases/latest)**.
 2. Cài lên thiết bị qua **TrollStore**, **AltStore**, **SideStore**, **Sideloadly** hoặc **ESign**.
 
 ## Build bằng Xcode

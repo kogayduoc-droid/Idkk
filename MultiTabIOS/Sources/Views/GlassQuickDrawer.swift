@@ -18,12 +18,14 @@ enum GlassDrawerPage: String, Equatable {
 }
 
 /// Ngăn kéo kính lỏng chuẩn GlassWeb iOS 26:
-/// - Chọn ảnh nền từ Thư viện (PhotosPicker) + bật/tắt Hình nền chuyển động (Động)
+/// - Chọn Ảnh tĩnh, Ảnh động GIF hoặc Video lặp làm hình nền từ Thư viện Ảnh
+/// - Kiểm tra cập nhật trực tiếp từ GitHub Releases
 /// - Tuỳ chọn Màn hình chính (Đồng hồ, Tác vụ nhanh, Yêu thích, Gần đây)
-/// - Đã xoá phần trong ngoặc ở mục "Cài đặt nâng cao" + tăng hitbox các nút & animation chuyển trang mượt.
+/// - Các câu thông báo trống hiển thị gọn trực tiếp không đóng hộp bo góc thừa.
 struct GlassQuickDrawer: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var wallpaperStore: CustomWallpaperStore
+    @StateObject private var updater = GitHubUpdateChecker.shared
     @Binding var currentPage: GlassDrawerPage?
 
     let onOpenBatchSheet: () -> Void
@@ -37,6 +39,7 @@ struct GlassQuickDrawer: View {
     let onShowToast: (String) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
     @State private var newBookmarkURL: String = ""
     @State private var selectedPhotoItem: PhotosPickerItem?
 
@@ -128,10 +131,14 @@ struct GlassQuickDrawer: View {
             .onChange(of: selectedPhotoItem) { newItem in
                 guard let newItem else { return }
                 Task {
-                    if let data = try? await newItem.loadTransferable(type: Data.self) {
-                        wallpaperStore.save(data: data)
+                    if let movie = try? await newItem.loadTransferable(type: PickedVideoMovie.self) {
+                        wallpaperStore.saveVideo(from: movie.url)
                         tabManager.preferences.useCustomPhotoWallpaper = true
-                        onShowToast("Đã đổi ảnh nền")
+                        onShowToast("Đã đổi hình nền Video")
+                    } else if let data = try? await newItem.loadTransferable(type: Data.self) {
+                        wallpaperStore.saveImageOrGIF(data: data)
+                        tabManager.preferences.useCustomPhotoWallpaper = true
+                        onShowToast(wallpaperStore.mediaType == .gif ? "Đã đổi hình nền GIF" : "Đã đổi ảnh nền")
                     }
                     selectedPhotoItem = nil
                 }
@@ -261,11 +268,19 @@ struct GlassQuickDrawer: View {
         }
     }
 
-    // MARK: - Cài đặt giao diện, Hình nền Ảnh/Động & Tuỳ chọn Màn hình chính
+    // MARK: - Cài đặt giao diện, Hình nền Ảnh/GIF/Video & Tuỳ chọn Màn hình chính
 
     private var settingsContent: some View {
-        let hasCustomPhoto = (wallpaperStore.image != nil && tabManager.preferences.useCustomPhotoWallpaper)
-        let photoButtonTitle = hasCustomPhoto ? "Đổi ảnh nền" : "Chọn ảnh nền"
+        let hasCustomMedia = (wallpaperStore.hasCustomMedia && tabManager.preferences.useCustomPhotoWallpaper)
+        let mediaButtonTitle: String = {
+            if !hasCustomMedia { return "Chọn Ảnh / GIF / Video nền" }
+            switch wallpaperStore.mediaType {
+            case .video: return "Đổi nền (Đang dùng Video)"
+            case .gif: return "Đổi nền (Đang dùng GIF)"
+            case .image: return "Đổi nền (Đang dùng Ảnh)"
+            case .none: return "Chọn Ảnh / GIF / Video nền"
+            }
+        }()
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
@@ -273,13 +288,13 @@ struct GlassQuickDrawer: View {
                 themeTogglePill(title: "Tối", icon: "moon.fill", target: .dark)
             }
 
-            // Hình nền: Ảnh từ Thư viện + Chế độ động + 5 nền kính lỏng
+            // Hình nền: Ảnh / GIF / Video từ Thư viện + 5 nền kính lỏng
             HStack {
-                Text("Hình nền")
+                Text("Hình nền (Ảnh / GIF / Video)")
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundColor(.secondary)
                 Spacer()
-                if hasCustomPhoto {
+                if hasCustomMedia {
                     Button("Dùng nền mặc định") {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             tabManager.preferences.useCustomPhotoWallpaper = false
@@ -293,46 +308,25 @@ struct GlassQuickDrawer: View {
             }
             .padding(.horizontal, 4)
 
-            HStack(spacing: 10) {
-                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "photo.on.rectangle.angled")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text(photoButtonTitle)
-                            .font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .liquidGlass(tier: .surface, cornerRadius: 16, shadowRadius: 4)
+            PhotosPicker(selection: $selectedPhotoItem, matching: .any(of: [.images, .videos])) {
+                HStack(spacing: 8) {
+                    Image(systemName: "photo.stack.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(GlassTheme.neonGradient)
+                    Text(mediaButtonTitle)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundColor(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
                 }
-                .buttonStyle(.plain)
-
-                Button {
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        tabManager.preferences.animatedWallpaper.toggle()
-                    }
-                    tabManager.triggerSelectionHaptic()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(tabManager.preferences.animatedWallpaper ? "Nền động: Bật" : "Nền động: Tắt")
-                            .font(.system(size: 12.5, weight: .semibold))
-                    }
-                    .foregroundColor(tabManager.preferences.animatedWallpaper ? .white : .primary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(tabManager.preferences.animatedWallpaper ? accentColor : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay {
-                        if !tabManager.preferences.animatedWallpaper {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(Color.primary.opacity(0.14), lineWidth: 1)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .liquidGlass(tier: .surface, cornerRadius: 16, shadowRadius: 4)
             }
+            .buttonStyle(.plain)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(GlassWallpaper.allCases) { wp in
@@ -397,6 +391,76 @@ struct GlassQuickDrawer: View {
             }
             .liquidGlass(tier: .surface, cornerRadius: 18, shadowRadius: 4)
 
+            // Kiểm tra cập nhật GitHub nhanh
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    Task { await updater.checkForUpdates() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(GlassTheme.neonGradient)
+                        Text("Kiểm tra cập nhật GitHub (v\(updater.currentVersion))")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        if case .checking = updater.state {
+                            ProgressView()
+                                .scaleEffect(0.85)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(updater.state == .checking)
+
+                switch updater.state {
+                case .idle, .checking:
+                    EmptyView()
+                case .upToDate(let latestTag):
+                    Text("Bạn đang dùng bản mới nhất (\(latestTag)).")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.green)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                case .updateAvailable(let info):
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Có bản mới \(info.tagName) trên GitHub!")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundColor(.orange)
+                        HStack(spacing: 8) {
+                            if let ipaURL = info.ipaDownloadURL {
+                                Button("Tải .ipa") { openURL(ipaURL) }
+                                    .font(.system(size: 12.5, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 34)
+                                    .background(accentColor)
+                                    .clipShape(Capsule())
+                            }
+                            Button("Xem Release") { openURL(info.releasePageURL) }
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundColor(.primary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 34)
+                                .background(Color.primary.opacity(0.1))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 12)
+                case .failed(let msg):
+                    Text(msg)
+                        .font(.system(size: 12))
+                        .foregroundColor(.orange)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                }
+            }
+            .liquidGlass(tier: .surface, cornerRadius: 18, shadowRadius: 4)
+
             Button {
                 tabManager.clearHistory()
                 tabManager.closeAllTabs(keepPinned: false)
@@ -444,13 +508,14 @@ struct GlassQuickDrawer: View {
                 .clipShape(Capsule())
             }
 
-            VStack(spacing: 0) {
-                if tabManager.bookmarks.isEmpty {
-                    Text("Chưa có dấu trang nào.")
-                        .font(.system(size: 13))
-                        .foregroundColor(.secondary)
-                        .padding(18)
-                } else {
+            if tabManager.bookmarks.isEmpty {
+                Text("Chưa có dấu trang nào.")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 18)
+            } else {
+                VStack(spacing: 0) {
                     ForEach(Array(tabManager.bookmarks.enumerated()), id: \.element.id) { idx, bm in
                         HStack(spacing: 8) {
                             Button {
@@ -493,8 +558,8 @@ struct GlassQuickDrawer: View {
                         }
                     }
                 }
+                .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
             }
-            .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
         }
     }
 
@@ -502,7 +567,13 @@ struct GlassQuickDrawer: View {
 
     private var historyContent: some View {
         VStack(spacing: 12) {
-            if !tabManager.history.isEmpty {
+            if tabManager.history.isEmpty {
+                Text("Lịch sử trống.")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 20)
+            } else {
                 Button {
                     tabManager.clearHistory()
                     onShowToast("Đã xóa toàn bộ lịch sử")
@@ -515,16 +586,8 @@ struct GlassQuickDrawer: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.plain)
-            }
 
-            VStack(spacing: 0) {
-                if tabManager.history.isEmpty {
-                    Text("Lịch sử trống.")
-                        .font(.system(size: 13))
-                        .foregroundColor(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(18)
-                } else {
+                VStack(spacing: 0) {
                     let entries = Array(tabManager.history.prefix(40))
                     ForEach(Array(entries.enumerated()), id: \.element.id) { idx, h in
                         Button {
@@ -558,8 +621,8 @@ struct GlassQuickDrawer: View {
                         }
                     }
                 }
+                .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
             }
-            .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
         }
     }
 

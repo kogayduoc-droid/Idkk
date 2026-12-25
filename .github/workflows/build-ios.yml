@@ -76,7 +76,7 @@ jobs:
           file "$APP_PATH/MultiTab"
           plutil -lint "$APP_PATH/Info.plist"
 
-          VERSION_LABEL="v2.2.0"
+          VERSION_LABEL="v2.3.0"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_LABEL="${GITHUB_REF_NAME}"
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.release_tag }}" ]; then

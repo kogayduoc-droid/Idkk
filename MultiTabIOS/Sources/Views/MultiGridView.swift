@@ -78,17 +78,17 @@ struct MultiGridView: View {
                             )
                             .frame(height: firstH)
 
-                            // Thanh kéo Splitter dọc
+                            // Thanh kéo Splitter dọc (dùng .global không giật)
                             ZStack {
                                 Capsule()
-                                    .fill(Color(hex: "#94A3B8")!.opacity(0.7))
-                                    .frame(width: 48, height: 4)
+                                    .fill(Color(hex: "#94A3B8")!.opacity(0.75))
+                                    .frame(width: 52, height: 4.5)
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: splitterThickness)
                             .contentShape(Rectangle())
                             .gesture(
-                                DragGesture()
+                                DragGesture(minimumDistance: 1, coordinateSpace: .global)
                                     .onChanged { value in
                                         if dragStartRatio == nil { dragStartRatio = tabManager.splitRatio }
                                         if let start = dragStartRatio {
@@ -135,17 +135,17 @@ struct MultiGridView: View {
                             )
                             .frame(width: firstW)
 
-                            // Thanh kéo Splitter ngang
+                            // Thanh kéo Splitter ngang (dùng .global không giật)
                             ZStack {
                                 Capsule()
-                                    .fill(Color(hex: "#94A3B8")!.opacity(0.7))
-                                    .frame(width: 4, height: 48)
+                                    .fill(Color(hex: "#94A3B8")!.opacity(0.75))
+                                    .frame(width: 4.5, height: 52)
                             }
                             .frame(width: splitterThickness)
                             .frame(maxHeight: .infinity)
                             .contentShape(Rectangle())
                             .gesture(
-                                DragGesture()
+                                DragGesture(minimumDistance: 1, coordinateSpace: .global)
                                     .onChanged { value in
                                         if dragStartRatio == nil { dragStartRatio = tabManager.splitRatio }
                                         if let start = dragStartRatio {

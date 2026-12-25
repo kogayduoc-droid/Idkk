@@ -276,20 +276,30 @@ struct GlassBottomDock: View {
                 }
 
             if isURLFocused {
-                Button {
-                    if !urlText.isEmpty {
+                if !urlText.isEmpty {
+                    Button {
                         urlText = ""
-                    } else {
-                        isURLFocused = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 16))
+                            .foregroundColor(.secondary)
+                            .frame(width: 34, height: height)
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(.secondary)
-                        .frame(width: 40, height: height)
-                        .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+
+                Button("Huỷ") {
+                    isURLFocused = false
+                    isURLFocusedBinding = false
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    syncURLDisplay()
+                }
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundColor(accentColor)
+                .padding(.horizontal, 10)
+                .frame(height: height)
+                .contentShape(Rectangle())
             } else {
                 Button {
                     guard let activeTab, !activeTab.config.isStartPage else {

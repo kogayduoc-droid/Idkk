@@ -23,6 +23,7 @@ final class WebViewHostUIView: UIView {
         }
         applyBottomInset(bottomInset, to: webView)
         webView.setNeedsLayout()
+        webView.setNeedsDisplay()
     }
 
     func applyBottomInset(_ bottomInset: CGFloat, to webView: WKWebView) {
@@ -54,7 +55,7 @@ struct WebViewContainer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WebViewHostUIView {
         let container = WebViewHostUIView()
-        container.backgroundColor = .systemBackground
+        container.backgroundColor = .clear
         container.clipsToBounds = true
         container.attach(webView, bottomInset: bottomInset)
         return container

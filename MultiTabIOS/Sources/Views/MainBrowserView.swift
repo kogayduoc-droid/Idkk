@@ -54,12 +54,14 @@ struct MainBrowserView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Hình nền kính lỏng (Tím Cam Neon, Ảnh thư viện, Nền động)
+                // Hình nền kính lỏng (Tím Cam Neon, Ảnh tĩnh, GIF hoặc Video lặp)
                 GlassWallpaperView(
                     wallpaper: tabManager.preferences.wallpaper,
                     isPrivateMode: tabManager.isPrivateModeActive,
-                    customImage: tabManager.preferences.useCustomPhotoWallpaper ? wallpaperStore.image : nil,
-                    isAnimated: tabManager.preferences.animatedWallpaper
+                    customMediaType: tabManager.preferences.useCustomPhotoWallpaper ? wallpaperStore.mediaType : .none,
+                    customImage: wallpaperStore.staticImage,
+                    customGIFData: wallpaperStore.gifData,
+                    customVideoURL: wallpaperStore.videoURL
                 )
 
                 // Khu vực nội dung chính tràn viền
@@ -105,7 +107,7 @@ struct MainBrowserView: View {
                     .animation(.spring(response: 0.36, dampingFraction: 0.86), value: tabManager.layoutMode)
                 }
 
-                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo mượt không giật + resize)
+                // Lớp cửa sổ Pop-up nổi (traffic lights + thanh tìm kiếm riêng + kéo mượt không giật + resize)
                 if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
                     FloatingTabPiPView(
                         tabManager: tabManager,
@@ -145,27 +147,21 @@ struct MainBrowserView: View {
                     .zIndex(35)
                 }
 
-                // Khối đáy: Chip Pop-up thu gọn + Toast + Find Bar + Thanh điều hướng nổi
+                // Chạm bất kỳ đâu bên ngoài khi đang nhập thanh tìm kiếm để hạ bàn phím ngay lập tức
+                if isURLFocused {
+                    Color.black.opacity(0.001)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            isURLFocused = false
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                        .zIndex(38)
+                }
+
+                // Khối đáy: Toast + Find Bar + Thanh điều hướng nổi
                 // Chỉ nâng theo bàn phím khi người dùng đang gõ thanh URL hoặc Tìm trong trang!
                 VStack(spacing: 8) {
                     Spacer()
-
-                    if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
-                        MinimizedPopupChipView(
-                            tab: floatTab,
-                            onRestore: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
-                                    tabManager.isFloatingMinimized = false
-                                }
-                            },
-                            onClose: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                    tabManager.closeFloatingTab()
-                                }
-                            }
-                        )
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
 
                     if let toastMessage {
                         Text(toastMessage)
@@ -220,6 +216,26 @@ struct MainBrowserView: View {
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isDockVisible)
                 .zIndex(40)
+
+                // Bong bóng chat nổi kiểu Messenger khi thu gọn cửa sổ Pop-up (tự hút vào mép trái/phải)
+                if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
+                    MessengerChatBubbleView(
+                        tab: floatTab,
+                        containerSize: geo.size,
+                        onRestore: {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                                tabManager.isFloatingMinimized = false
+                            }
+                        },
+                        onClose: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                tabManager.closeFloatingTab()
+                            }
+                        }
+                    )
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .zIndex(42)
+                }
 
                 // Nút kính lỏng nhỏ gọn ở góc phải dưới để hiện lại Thanh điều hướng (hoặc thoát Tràn viền)
                 if (isDockHidden || tabManager.isFocusMode) && !tabManager.isShowingGridOverlay && !isTypingInWebPage {
@@ -443,6 +459,12 @@ private struct SingleTabWebStack: View {
                     .allowsHitTesting(isSelected)
                     .zIndex(isSelected ? 1 : 0)
                 }
+            }
+        }
+        .onChange(of: tabManager.activeTabID) { _ in
+            DispatchQueue.main.async {
+                tabManager.activeTab?.webView.setNeedsLayout()
+                tabManager.activeTab?.webView.setNeedsDisplay()
             }
         }
     }

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Cài đặt nâng cao của MultiTab (gọn gàng, không chú thích thừa trong ngoặc).
+/// Cài đặt nâng cao của MultiTab (gọn gàng, kèm kiểm tra cập nhật GitHub).
 struct AppSettingsSheet: View {
     @ObservedObject var tabManager: TabManager
+    @StateObject private var updater = GitHubUpdateChecker.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var confirmClearAll = false
 
     var body: some View {
@@ -21,8 +23,6 @@ struct AppSettingsSheet: View {
                             Text(wp.displayName).tag(wp)
                         }
                     }
-
-                    Toggle("Hình nền chuyển động", isOn: $tabManager.preferences.animatedWallpaper)
 
                     Picker("Hướng chia màn hình", selection: $tabManager.preferences.splitOrientation) {
                         ForEach(SplitOrientation.allCases) { ori in
@@ -84,6 +84,57 @@ struct AppSettingsSheet: View {
                     }
                 }
 
+                Section("Cập nhật từ GitHub") {
+                    Button {
+                        Task { await updater.checkForUpdates() }
+                    } label: {
+                        HStack {
+                            Label("Kiểm tra bản cập nhật mới", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if case .checking = updater.state {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(updater.state == .checking)
+
+                    switch updater.state {
+                    case .idle:
+                        EmptyView()
+                    case .checking:
+                        Text("Đang kiểm tra GitHub (\(updater.repoSlug))...")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    case .upToDate(let latestTag):
+                        Label("Bạn đang dùng bản mới nhất (\(latestTag))", systemImage: "checkmark.seal.fill")
+                            .font(.subheadline)
+                            .foregroundColor(.green)
+                    case .updateAvailable(let info):
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("Có bản mới: \(info.tagName)", systemImage: "sparkles")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.orange)
+                            HStack(spacing: 12) {
+                                if let ipaURL = info.ipaDownloadURL {
+                                    Button("Tải file .ipa") {
+                                        openURL(ipaURL)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                }
+                                Button("Xem Release") {
+                                    openURL(info.releasePageURL)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    case .failed(let message):
+                        Label(message, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    }
+                }
+
                 Section("Dữ liệu duyệt web") {
                     Button(role: .destructive) {
                         tabManager.clearHistory()
@@ -99,7 +150,8 @@ struct AppSettingsSheet: View {
                 }
 
                 Section("Thông tin") {
-                    LabeledContent("Phiên bản", value: "2.2.0")
+                    LabeledContent("Phiên bản", value: updater.currentVersion)
+                    LabeledContent("Kho GitHub", value: updater.repoSlug)
                     LabeledContent("Động cơ", value: "WebKit + Content Blocker")
                     LabeledContent("Tab đang mở", value: "\(tabManager.tabs.count)")
                 }

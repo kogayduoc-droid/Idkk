@@ -165,14 +165,15 @@ struct StartPageView: View {
                             .foregroundColor(.primary)
                             .padding(.horizontal, 4)
 
-                        VStack(spacing: 0) {
-                            if tabManager.history.isEmpty {
-                                Text("Chưa có lịch sử truy cập.")
-                                    .font(.system(size: 13))
-                                    .foregroundColor(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(18)
-                            } else {
+                        if tabManager.history.isEmpty {
+                            Text("Chưa có lịch sử truy cập.")
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 6)
+                        } else {
+                            VStack(spacing: 0) {
                                 let recentItems = Array(tabManager.history.prefix(4))
                                 ForEach(Array(recentItems.enumerated()), id: \.element.id) { idx, entry in
                                     Button {
@@ -205,8 +206,8 @@ struct StartPageView: View {
                                     }
                                 }
                             }
+                            .liquidGlass(tier: .surface, cornerRadius: 24, shadowRadius: 8)
                         }
-                        .liquidGlass(tier: .surface, cornerRadius: 24, shadowRadius: 8)
                     }
                     .transition(.opacity)
                 }

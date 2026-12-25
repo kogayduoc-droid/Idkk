@@ -48,19 +48,30 @@ enum GlassTier {
     case surface
 }
 
-/// Hình nền hỗ trợ: Ảnh từ thư viện, 5 chủ đề kính lỏng (nổi bật Tím Cam Neon) và chế độ Chuyển động mượt.
+/// Hình nền hỗ trợ: Ảnh tĩnh, Ảnh động GIF, Video lặp từ Thư viện hoặc 5 chủ đề kính lỏng.
 struct GlassWallpaperView: View {
     let wallpaper: GlassWallpaper
     let isPrivateMode: Bool
+    var customMediaType: CustomWallpaperMediaType = .none
     var customImage: UIImage? = nil
-    var isAnimated: Bool = false
+    var customGIFData: Data? = nil
+    var customVideoURL: URL? = nil
     var includeOverlay: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var driftPhase: Bool = false
 
     private var effectiveWallpaper: GlassWallpaper {
         isPrivateMode ? .privateIndigo : wallpaper
+    }
+
+    private var hasCustomMedia: Bool {
+        guard !isPrivateMode else { return false }
+        switch customMediaType {
+        case .image: return customImage != nil
+        case .gif: return customGIFData != nil
+        case .video: return customVideoURL != nil
+        case .none: return false
+        }
     }
 
     var body: some View {
@@ -68,21 +79,25 @@ struct GlassWallpaperView: View {
             let w = geo.size.width
             let h = geo.size.height
             let maxSide = max(w, h)
-            let shiftX: CGFloat = (isAnimated && driftPhase) ? w * 0.10 : -w * 0.06
-            let shiftY: CGFloat = (isAnimated && driftPhase) ? h * 0.08 : -h * 0.05
 
             ZStack {
-                if !isPrivateMode, let customImage {
+                if !isPrivateMode, customMediaType == .video, let videoURL = customVideoURL {
+                    VideoWallpaperView(url: videoURL)
+                        .frame(width: w, height: h)
+                        .clipped()
+                } else if !isPrivateMode, customMediaType == .gif, let gifData = customGIFData {
+                    AnimatedGIFView(data: gifData)
+                        .frame(width: w, height: h)
+                        .clipped()
+                } else if !isPrivateMode, customMediaType == .image, let customImage {
                     Image(uiImage: customImage)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(width: w, height: h)
-                        .scaleEffect(isAnimated ? (driftPhase ? 1.07 : 1.02) : 1.0)
                         .clipped()
                 } else {
                     switch effectiveWallpaper {
                     case .neonSunset:
-                        // Bảng màu Tím sâu + Cam ấm rực rỡ theo prompt Liquid Glass
                         LinearGradient(
                             colors: [
                                 Color(hex: "#120622")!,
@@ -103,7 +118,7 @@ struct GlassWallpaperView: View {
                             )
                             .frame(width: maxSide * 0.95, height: maxSide * 0.95)
                             .blur(radius: 55)
-                            .offset(x: -w * 0.28 + shiftX, y: -h * 0.30 + shiftY)
+                            .offset(x: -w * 0.28, y: -h * 0.30)
 
                         Circle()
                             .fill(
@@ -116,19 +131,19 @@ struct GlassWallpaperView: View {
                             )
                             .frame(width: maxSide * 0.88, height: maxSide * 0.88)
                             .blur(radius: 60)
-                            .offset(x: w * 0.32 - shiftX, y: h * 0.22 - shiftY)
+                            .offset(x: w * 0.32, y: h * 0.22)
 
                         Circle()
                             .fill(Color(hex: "#C026D3")!.opacity(0.45))
                             .frame(width: maxSide * 0.72, height: maxSide * 0.72)
                             .blur(radius: 75)
-                            .offset(x: w * 0.14 + shiftX * 0.6, y: -h * 0.12 - shiftY * 0.5)
+                            .offset(x: w * 0.14, y: -h * 0.12)
 
                         Circle()
                             .fill(Color(hex: "#FDBA74")!.opacity(0.32))
                             .frame(width: maxSide * 0.55, height: maxSide * 0.55)
                             .blur(radius: 65)
-                            .offset(x: -w * 0.24 - shiftX * 0.5, y: h * 0.36 + shiftY * 0.6)
+                            .offset(x: -w * 0.24, y: h * 0.36)
 
                     case .lightSilk:
                         LinearGradient(
@@ -140,17 +155,17 @@ struct GlassWallpaperView: View {
                             .fill(Color(hex: "#93C5FD")!.opacity(0.65))
                             .frame(width: maxSide * 0.85, height: maxSide * 0.85)
                             .blur(radius: 70)
-                            .offset(x: -w * 0.30 + shiftX, y: -h * 0.32 + shiftY)
+                            .offset(x: -w * 0.30, y: -h * 0.32)
                         Circle()
                             .fill(Color(hex: "#C4B5FD")!.opacity(0.48))
                             .frame(width: maxSide * 0.78, height: maxSide * 0.78)
                             .blur(radius: 75)
-                            .offset(x: w * 0.32 - shiftX, y: -h * 0.16 - shiftY)
+                            .offset(x: w * 0.32, y: -h * 0.16)
                         Circle()
                             .fill(Color(hex: "#BAE6FD")!.opacity(0.70))
                             .frame(width: maxSide * 0.90, height: maxSide * 0.90)
                             .blur(radius: 80)
-                            .offset(x: w * 0.12 + shiftX * 0.7, y: h * 0.36 - shiftY * 0.8)
+                            .offset(x: w * 0.12, y: h * 0.36)
 
                     case .oceanMist:
                         LinearGradient(
@@ -162,12 +177,12 @@ struct GlassWallpaperView: View {
                             .fill(Color.white.opacity(0.82))
                             .frame(width: maxSide * 0.85, height: maxSide * 0.85)
                             .blur(radius: 75)
-                            .offset(x: shiftX, y: -h * 0.25 + shiftY)
+                            .offset(x: 0, y: -h * 0.25)
                         Circle()
                             .fill(Color(hex: "#64748B")!.opacity(0.40))
                             .frame(width: maxSide * 0.85, height: maxSide * 0.85)
                             .blur(radius: 85)
-                            .offset(x: -w * 0.28 - shiftX, y: h * 0.30 - shiftY)
+                            .offset(x: -w * 0.28, y: h * 0.30)
 
                     case .darkAurora:
                         LinearGradient(
@@ -179,12 +194,12 @@ struct GlassWallpaperView: View {
                             .fill(Color(hex: "#2563EB")!.opacity(0.42))
                             .frame(width: maxSide * 0.80, height: maxSide * 0.80)
                             .blur(radius: 80)
-                            .offset(x: -w * 0.26 + shiftX, y: -h * 0.26 + shiftY)
+                            .offset(x: -w * 0.26, y: -h * 0.26)
                         Circle()
                             .fill(Color(hex: "#14B8A6")!.opacity(0.32))
                             .frame(width: maxSide * 0.75, height: maxSide * 0.75)
                             .blur(radius: 80)
-                            .offset(x: w * 0.30 - shiftX, y: h * 0.22 - shiftY)
+                            .offset(x: w * 0.30, y: h * 0.22)
 
                     case .privateIndigo:
                         LinearGradient(
@@ -196,42 +211,24 @@ struct GlassWallpaperView: View {
                             .fill(Color(hex: "#6366F1")!.opacity(0.36))
                             .frame(width: maxSide * 0.78, height: maxSide * 0.78)
                             .blur(radius: 80)
-                            .offset(x: -w * 0.22 + shiftX, y: -h * 0.28 + shiftY)
+                            .offset(x: -w * 0.22, y: -h * 0.28)
                         Circle()
                             .fill(Color(hex: "#475569")!.opacity(0.32))
                             .frame(width: maxSide * 0.72, height: maxSide * 0.72)
                             .blur(radius: 80)
-                            .offset(x: w * 0.28 - shiftX, y: h * 0.28 - shiftY)
+                            .offset(x: w * 0.28, y: h * 0.28)
                     }
                 }
 
                 if includeOverlay {
                     (colorScheme == .dark || effectiveWallpaper.prefersDarkTheme
-                        ? Color(hex: "#090412")!.opacity(customImage != nil && !isPrivateMode ? 0.36 : 0.16)
-                        : Color.white.opacity(customImage != nil && !isPrivateMode ? 0.14 : 0.10))
+                        ? Color(hex: "#090412")!.opacity(hasCustomMedia ? 0.30 : 0.16)
+                        : Color.white.opacity(hasCustomMedia ? 0.12 : 0.10))
                 }
             }
             .clipped()
-            .onAppear {
-                updateAnimationState()
-            }
-            .onChange(of: isAnimated) { _ in
-                updateAnimationState()
-            }
         }
         .ignoresSafeArea()
-    }
-
-    private func updateAnimationState() {
-        if isAnimated {
-            withAnimation(.easeInOut(duration: 9.0).repeatForever(autoreverses: true)) {
-                driftPhase = true
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.4)) {
-                driftPhase = false
-            }
-        }
     }
 }
 
