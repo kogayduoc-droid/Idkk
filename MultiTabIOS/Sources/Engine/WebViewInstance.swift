@@ -673,17 +673,27 @@ extension WebViewInstance: WKNavigationDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    private static func isIgnorableWebKitError(_ error: Error) -> Bool {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+            return true
+        }
+        // WebKitErrorDomain: 101 (Cancelled), 102 (Frame load interrupted by policy change), 204 (Plug-in handled load)
+        if nsError.domain == "WebKitErrorDomain" && [101, 102, 204].contains(nsError.code) {
+            return true
+        }
+        return false
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if Self.isIgnorableWebKitError(error) {
             return
         }
         lastError = error.localizedDescription
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let nsError = error as NSError
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+        if Self.isIgnorableWebKitError(error) {
             return
         }
         lastError = error.localizedDescription
@@ -698,10 +708,16 @@ extension WebViewInstance: WKNavigationDelegate {
         preferences.preferredContentMode = config.userAgentPreset.prefersDesktopContentMode ? .desktop : .mobile
         preferences.allowsContentJavaScript = config.javaScriptEnabled
 
-        // Kiểm soát Deep Link / mở app ngoài (kiểu Orion iOS)
+        // Kiểm soát Deep Link / mở app ngoài (chỉ áp dụng cho khung chính hoặc người dùng bấm link)
         if let url = navigationAction.request.url,
            let scheme = url.scheme?.lowercased(),
            !["http", "https", "about", "blob", "data", "javascript"].contains(scheme) {
+            let isMainOrUserClick = (navigationAction.targetFrame?.isMainFrame ?? true)
+                || navigationAction.navigationType == .linkActivated
+            guard isMainOrUserClick else {
+                decisionHandler(.cancel, preferences)
+                return
+            }
             let policy = preferencesProvider?().deepLinkPolicy ?? .askBeforeOpening
             switch policy {
             case .blockExternalApps:

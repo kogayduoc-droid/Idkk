@@ -2,24 +2,35 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Container UIView giữ `WKWebView` cố định bằng AutoLayout và hỗ trợ chuyển mượt giữa Single Mode & Grid Mode mà không tải lại trang.
+/// Container UIView giữ `WKWebView` cố định và ép layout lại tức thì khi chuyển giữa Single / Split / Pop-up
+/// để tránh lỗi màn hình đen khi reparenting WebView.
 final class WebViewHostUIView: UIView {
     weak var hostedWebView: WKWebView?
 
     func attach(_ webView: WKWebView) {
-        if webView.superview === self {
-            return
+        if webView.superview !== self {
+            webView.removeFromSuperview()
+            webView.translatesAutoresizingMaskIntoConstraints = true
+            webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            webView.frame = bounds
+            addSubview(webView)
         }
-        webView.removeFromSuperview()
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(webView)
-        NSLayoutConstraint.activate([
-            webView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            webView.topAnchor.constraint(equalTo: topAnchor),
-            webView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
         hostedWebView = webView
+        webView.isHidden = false
+        webView.alpha = 1.0
+        if bounds.width > 0 && bounds.height > 0 && webView.frame != bounds {
+            webView.frame = bounds
+        }
+        webView.setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let webView = hostedWebView, webView.superview === self {
+            if webView.frame != bounds {
+                webView.frame = bounds
+            }
+        }
     }
 }
 
@@ -39,9 +50,9 @@ struct WebViewContainer: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: WebViewHostUIView, coordinator: ()) {
-        // Chỉ tách nếu webView vẫn đang nằm trong container này (tránh ngắt khi đã chuyển sang mode khác)
         if let webView = uiView.hostedWebView, webView.superview === uiView {
             webView.removeFromSuperview()
         }
+        uiView.hostedWebView = nil
     }
 }

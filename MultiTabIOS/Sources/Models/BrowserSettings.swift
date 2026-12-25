@@ -181,6 +181,8 @@ struct BrowserPreferences: Codable, Equatable {
     var showTopTabStrip: Bool = false
     var appearance: AppAppearance = .light
     var wallpaper: GlassWallpaper = .lightSilk
+    var animatedWallpaper: Bool = true
+    var useCustomPhotoWallpaper: Bool = false
     var splitOrientation: SplitOrientation = .vertical
     var adBlockerEnabledByDefault: Bool = true
     var forceWebDarkModeGlobal: Bool = false
@@ -189,6 +191,12 @@ struct BrowserPreferences: Codable, Equatable {
     var tabSwitcherStyle: TabSwitcherStyle = .thumbnails
     var hapticFeedbackEnabled: Bool = true
     var defaultIsolationMode: SessionIsolationMode = .isolated
+
+    // Tuỳ chọn hiển thị Màn hình chính (Start Page)
+    var startShowClock: Bool = true
+    var startShowQuickActions: Bool = true
+    var startShowFavorites: Bool = true
+    var startShowRecentHistory: Bool = true
 
     init() {}
 
@@ -199,6 +207,8 @@ struct BrowserPreferences: Codable, Equatable {
         showTopTabStrip = try c.decodeIfPresent(Bool.self, forKey: .showTopTabStrip) ?? false
         appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .light
         wallpaper = try c.decodeIfPresent(GlassWallpaper.self, forKey: .wallpaper) ?? .lightSilk
+        animatedWallpaper = try c.decodeIfPresent(Bool.self, forKey: .animatedWallpaper) ?? true
+        useCustomPhotoWallpaper = try c.decodeIfPresent(Bool.self, forKey: .useCustomPhotoWallpaper) ?? false
         splitOrientation = try c.decodeIfPresent(SplitOrientation.self, forKey: .splitOrientation) ?? .vertical
         adBlockerEnabledByDefault = try c.decodeIfPresent(Bool.self, forKey: .adBlockerEnabledByDefault) ?? true
         forceWebDarkModeGlobal = try c.decodeIfPresent(Bool.self, forKey: .forceWebDarkModeGlobal) ?? false
@@ -207,5 +217,9 @@ struct BrowserPreferences: Codable, Equatable {
         tabSwitcherStyle = try c.decodeIfPresent(TabSwitcherStyle.self, forKey: .tabSwitcherStyle) ?? .thumbnails
         hapticFeedbackEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? true
         defaultIsolationMode = try c.decodeIfPresent(SessionIsolationMode.self, forKey: .defaultIsolationMode) ?? .isolated
+        startShowClock = try c.decodeIfPresent(Bool.self, forKey: .startShowClock) ?? true
+        startShowQuickActions = try c.decodeIfPresent(Bool.self, forKey: .startShowQuickActions) ?? true
+        startShowFavorites = try c.decodeIfPresent(Bool.self, forKey: .startShowFavorites) ?? true
+        startShowRecentHistory = try c.decodeIfPresent(Bool.self, forKey: .startShowRecentHistory) ?? true
     }
 }

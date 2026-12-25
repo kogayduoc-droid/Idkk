@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Cài đặt toàn ứng dụng chuẩn Orion iOS.
+/// Cài đặt nâng cao của MultiTab (gọn gàng, không chú thích thừa trong ngoặc).
 struct AppSettingsSheet: View {
     @ObservedObject var tabManager: TabManager
     @Environment(\.dismiss) private var dismiss
@@ -9,7 +9,7 @@ struct AppSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Giao diện GlassWeb iOS 26") {
+                Section("Giao diện & Bố cục") {
                     Picker("Giao diện ứng dụng", selection: $tabManager.preferences.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in
                             Text(appearance.displayName).tag(appearance)
@@ -18,11 +18,13 @@ struct AppSettingsSheet: View {
 
                     Picker("Hình nền kính lỏng", selection: $tabManager.preferences.wallpaper) {
                         ForEach(GlassWallpaper.allCases) { wp in
-                            Text("\(wp.displayName) (\(wp.tagLabel))").tag(wp)
+                            Text(wp.displayName).tag(wp)
                         }
                     }
 
-                    Picker("Hướng chia màn hình (iPad)", selection: $tabManager.preferences.splitOrientation) {
+                    Toggle("Hình nền chuyển động", isOn: $tabManager.preferences.animatedWallpaper)
+
+                    Picker("Hướng chia màn hình", selection: $tabManager.preferences.splitOrientation) {
                         ForEach(SplitOrientation.allCases) { ori in
                             Text(ori.displayName).tag(ori)
                         }
@@ -30,12 +32,19 @@ struct AppSettingsSheet: View {
 
                     Toggle("Hiển thị thanh tab ngang phía trên", isOn: $tabManager.preferences.showTopTabStrip)
 
-                    Toggle("Phản hồi rung (Haptics) khi vuốt chuyển tab", isOn: $tabManager.preferences.hapticFeedbackEnabled)
+                    Toggle("Phản hồi rung khi vuốt chuyển tab", isOn: $tabManager.preferences.hapticFeedbackEnabled)
+                }
+
+                Section("Màn hình chính") {
+                    Toggle("Hiện đồng hồ & ngày", isOn: $tabManager.preferences.startShowClock)
+                    Toggle("Hiện nút tác vụ nhanh", isOn: $tabManager.preferences.startShowQuickActions)
+                    Toggle("Hiện mục Yêu thích", isOn: $tabManager.preferences.startShowFavorites)
+                    Toggle("Hiện mục Gần đây", isOn: $tabManager.preferences.startShowRecentHistory)
                 }
 
                 Section {
                     Toggle(isOn: $tabManager.preferences.adBlockerEnabledByDefault) {
-                        Label("Chặn quảng cáo & Tracker gốc WebKit", systemImage: "shield.checkered")
+                        Label("Chặn quảng cáo & trình theo dõi", systemImage: "shield.checkered")
                     }
 
                     Picker("Phiên mặc định cho tab mới", selection: $tabManager.preferences.defaultIsolationMode) {
@@ -52,7 +61,7 @@ struct AppSettingsSheet: View {
                 } header: {
                     Text("Quyền riêng tư & Bảo vệ")
                 } footer: {
-                    Text("Chế độ Phiên riêng dùng WKWebsiteDataStore tách biệt giúp đăng nhập nhiều tài khoản trên cùng 1 trang web (lưu bền vững trên iOS 17+).")
+                    Text("Chế độ Phiên riêng dùng kho Cookie tách biệt giúp đăng nhập nhiều tài khoản trên cùng một trang web.")
                 }
 
                 Section("Trải nghiệm duyệt web") {
@@ -67,7 +76,7 @@ struct AppSettingsSheet: View {
                     }
 
                     Toggle(isOn: $tabManager.preferences.backgroundAudioEnabled) {
-                        Label("Phát âm thanh nền (Background Audio)", systemImage: "waveform")
+                        Label("Phát âm thanh nền", systemImage: "waveform")
                     }
 
                     Toggle(isOn: $tabManager.keepScreenAwake) {
@@ -79,7 +88,7 @@ struct AppSettingsSheet: View {
                     Button(role: .destructive) {
                         tabManager.clearHistory()
                     } label: {
-                        Label("Xoá toàn bộ lịch sử (\(tabManager.history.count))", systemImage: "clock.badge.xmark")
+                        Label("Xoá toàn bộ lịch sử", systemImage: "clock.badge.xmark")
                     }
 
                     Button(role: .destructive) {
@@ -90,12 +99,12 @@ struct AppSettingsSheet: View {
                 }
 
                 Section("Thông tin") {
-                    LabeledContent("Phiên bản", value: "2.0.0 (GlassWeb iOS 26)")
-                    LabeledContent("Động cơ", value: "Native WebKit + Content Blocker")
+                    LabeledContent("Phiên bản", value: "2.1.0")
+                    LabeledContent("Động cơ", value: "WebKit + Content Blocker")
                     LabeledContent("Tab đang mở", value: "\(tabManager.tabs.count)")
                 }
             }
-            .navigationTitle("Cài đặt MultiTab")
+            .navigationTitle("Cài đặt nâng cao")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

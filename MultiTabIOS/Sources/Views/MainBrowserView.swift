@@ -6,8 +6,10 @@ import SwiftUI
 /// Trình chuyển Tab kính mờ (Tab / Ẩn danh) và Ngăn kéo Menu nhanh + Hình nền.
 struct MainBrowserView: View {
     @ObservedObject var tabManager: TabManager
+    @StateObject private var wallpaperStore = CustomWallpaperStore.shared
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var drawerPage: GlassDrawerPage?
     @State private var showingBatchSheet = false
     @State private var showingAppSettings = false
@@ -25,10 +27,12 @@ struct MainBrowserView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Hình nền kính lỏng 4 chủ đề (tự chuyển Kính Khói khi ở tab Ẩn danh)
+                // Hình nền kính lỏng (hỗ trợ ảnh từ thư viện & hiệu ứng chuyển động)
                 GlassWallpaperView(
                     wallpaper: tabManager.preferences.wallpaper,
-                    isPrivateMode: tabManager.isPrivateModeActive
+                    isPrivateMode: tabManager.isPrivateModeActive,
+                    customImage: tabManager.preferences.useCustomPhotoWallpaper ? wallpaperStore.image : nil,
+                    isAnimated: tabManager.preferences.animatedWallpaper
                 )
 
                 // Khu vực nội dung chính tràn viền
@@ -39,6 +43,7 @@ struct MainBrowserView: View {
                             onOpenSettings: { tab in settingsTargetTab = tab },
                             onOpenBatchSheet: { showingBatchSheet = true }
                         )
+                        .transition(.move(edge: .top).combined(with: .opacity))
                     }
 
                     Group {
@@ -47,28 +52,31 @@ struct MainBrowserView: View {
                                 tabManager: tabManager,
                                 onOpenBatchSheet: { showingBatchSheet = true },
                                 onOpenBookmarks: {
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                                         drawerPage = .bookmarks
                                     }
                                 }
                             )
+                            .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         } else {
                             MultiGridView(
                                 tabManager: tabManager,
                                 onOpenSettings: { tab in settingsTargetTab = tab },
                                 onOpenBatchSheet: { showingBatchSheet = true },
                                 onOpenBookmarks: {
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                                         drawerPage = .bookmarks
                                     }
                                 }
                             )
+                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(.spring(response: 0.36, dampingFraction: 0.86), value: tabManager.layoutMode)
                 }
 
-                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo di chuyển + resize)
+                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo di chuyển mượt không giật + resize)
                 if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
                     FloatingTabPiPView(
                         tabManager: tabManager,
@@ -77,66 +85,87 @@ struct MainBrowserView: View {
                         onOpenSettings: { tab in settingsTargetTab = tab },
                         onOpenBatchSheet: { showingBatchSheet = true },
                         onOpenBookmarks: {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
                                 drawerPage = .bookmarks
                             }
                         }
                     )
-                    .transition(.scale(scale: 0.92).combined(with: .opacity))
+                    .id(floatTab.id)
+                    .transition(.scale(scale: 0.88).combined(with: .opacity))
                     .zIndex(30)
+                }
+
+                // Lớp gradient đen mềm ở đáy tách biệt rõ ràng cụm thanh công cụ khỏi nền/trang web
+                if !tabManager.isFocusMode && !tabManager.isShowingGridOverlay {
+                    VStack(spacing: 0) {
+                        Spacer()
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.16), location: 0.45),
+                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.72 : 0.42), location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: horizontalSizeClass == .compact ? 176 : 124)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .zIndex(35)
                 }
 
                 // Khối đáy: Chip Pop-up thu gọn + Toast + Find Bar + Thanh điều hướng nổi tách cụm
                 VStack(spacing: 8) {
                     Spacer()
 
-                    // Chip Pop-up thu gọn (khi bấm chấm Vàng trên Pop-up)
                     if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
                         MinimizedPopupChipView(
                             tab: floatTab,
                             onRestore: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
                                     tabManager.isFloatingMinimized = false
                                 }
                             },
                             onClose: {
-                                tabManager.closeFloatingTab()
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                    tabManager.closeFloatingTab()
+                                }
                             }
                         )
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    // Toast kính lỏng nổi
                     if let toastMessage {
                         Text(toastMessage)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold))
                             .foregroundColor(.primary)
                             .padding(.horizontal, 18)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 10)
                             .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
 
-                    // Thanh Tìm trong trang
                     if showingFindBar, let activeTab = tabManager.activeTab {
                         FindOnPageBar(tab: activeTab, isPresented: $showingFindBar)
                             .padding(.horizontal, 12)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    // Split Floating Bottom Dock
                     if !tabManager.isFocusMode && !tabManager.isShowingGridOverlay {
                         GlassBottomDock(
                             tabManager: tabManager,
                             activeTab: tabManager.activeTab,
                             onToggleTabs: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                                     drawerPage = nil
                                     tabManager.captureActiveThumbnails()
                                     tabManager.isShowingGridOverlay.toggle()
                                 }
                             },
                             onToggleMenu: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                                     drawerPage = (drawerPage == nil) ? .menu : nil
                                 }
                             },
@@ -148,6 +177,7 @@ struct MainBrowserView: View {
                             },
                             onShowToast: showToast
                         )
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .zIndex(40)
@@ -202,13 +232,14 @@ struct MainBrowserView: View {
                             }
                         }
                     )
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     .zIndex(65)
                 }
 
                 // Ngăn kéo Menu nhanh / Cài đặt hình nền / Dấu trang / Lịch sử
                 GlassQuickDrawer(
                     tabManager: tabManager,
+                    wallpaperStore: wallpaperStore,
                     currentPage: $drawerPage,
                     onOpenBatchSheet: { showingBatchSheet = true },
                     onOpenWebsiteSettings: { settingsTargetTab = tabManager.activeTab },

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Trang bắt đầu chuẩn GlassWeb iOS 26: đồng hồ số lớn, ngày tiếng Việt, thanh tìm kiếm kính lỏng,
-/// các nút tác vụ nhanh, lưới Yêu thích 58×58 và danh sách Gần đây.
+/// Trang bắt đầu tối giản chuẩn GlassWeb iOS 26:
+/// Đã bỏ thanh tìm kiếm thừa ở giữa màn hình và cho phép bật/tắt từng khối (Đồng hồ, Tác vụ nhanh, Yêu thích, Gần đây).
 struct StartPageView: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var tab: WebViewInstance
@@ -10,7 +10,6 @@ struct StartPageView: View {
     let onOpenBookmarks: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var searchInput = ""
 
     private let favColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
@@ -18,11 +17,15 @@ struct StartPageView: View {
         tab.config.isolationMode == .privateBrowsing
     }
 
+    private var prefs: BrowserPreferences {
+        tabManager.preferences
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 28) {
-                // Khối đồng hồ & tìm kiếm căn giữa
-                VStack(spacing: 14) {
+                // Khối Đồng hồ & Ngày (có thể bật/tắt trong Tuỳ chỉnh Màn hình chính)
+                if prefs.startShowClock {
                     TimelineView(.periodic(from: .now, by: 1.0)) { context in
                         VStack(spacing: 6) {
                             Text(dateCaption(for: context.date))
@@ -31,63 +34,38 @@ struct StartPageView: View {
                                 .multilineTextAlignment(.center)
 
                             Text(clockString(for: context.date))
-                                .font(.system(size: isPopup ? 44 : 62, weight: .heavy, design: .rounded))
+                                .font(.system(size: isPopup ? 44 : 66, weight: .heavy, design: .rounded))
                                 .monospacedDigit()
                                 .tracking(-2)
                                 .foregroundColor(.primary)
                         }
                     }
+                    .padding(.top, isPopup ? 16 : 44)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
 
-                    // Thanh tìm kiếm kính lỏng bo tròn viên thuốc
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundColor(.secondary)
-
-                        TextField("Tìm kiếm hoặc nhập địa chỉ web...", text: $searchInput)
-                            .font(.system(size: 15))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled(true)
-                            .keyboardType(.webSearch)
-                            .submitLabel(.go)
-                            .onSubmit {
-                                let target = searchInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard !target.isEmpty else { return }
-                                searchInput = ""
-                                tab.load(input: target)
-                            }
-
-                        if !searchInput.isEmpty {
-                            Button {
-                                searchInput = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(maxWidth: 560, minHeight: 52, maxHeight: 52)
-                    .liquidGlass(tier: .standard, cornerRadius: 26, shadowRadius: 14)
-
-                    // Các nút chip tác vụ nhanh (ẩn khi ở trong cửa sổ Pop-up)
-                    if !isPopup {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                StartQuickChip(title: "Chia màn hình", icon: "rectangle.split.1x2") {
+                // Các nút chip tác vụ nhanh (có thể bật/tắt)
+                if !isPopup && prefs.startShowQuickActions {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            StartQuickChip(title: "Chia màn hình", icon: "rectangle.split.1x2") {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                                     tabManager.toggleSplitView()
                                 }
-                                StartQuickChip(title: "Cửa sổ Pop-up", icon: "macwindow.on.rectangle") {
+                            }
+                            StartQuickChip(title: "Cửa sổ Pop-up", icon: "macwindow.on.rectangle") {
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                                     tabManager.toggleFloatingTab()
                                 }
-                                StartQuickChip(title: "Mở hàng loạt", icon: "square.stack.3d.up") {
-                                    onOpenBatchSheet()
-                                }
-                                StartQuickChip(
-                                    title: colorScheme == .dark ? "Giao diện Sáng" : "Giao diện Tối",
-                                    icon: colorScheme == .dark ? "sun.max.fill" : "moon.fill"
-                                ) {
+                            }
+                            StartQuickChip(title: "Mở hàng loạt", icon: "square.stack.3d.up") {
+                                onOpenBatchSheet()
+                            }
+                            StartQuickChip(
+                                title: colorScheme == .dark ? "Giao diện Sáng" : "Giao diện Tối",
+                                icon: colorScheme == .dark ? "sun.max.fill" : "moon.fill"
+                            ) {
+                                withAnimation(.easeInOut(duration: 0.25)) {
                                     tabManager.preferences.appearance = (colorScheme == .dark) ? .light : .dark
                                     if tabManager.preferences.appearance == .dark && !tabManager.preferences.wallpaper.prefersDarkTheme {
                                         tabManager.preferences.wallpaper = .darkAurora
@@ -96,77 +74,91 @@ struct StartPageView: View {
                                     }
                                 }
                             }
-                            .padding(.horizontal, 4)
                         }
+                        .padding(.horizontal, 4)
                     }
+                    .padding(.top, prefs.startShowClock ? 0 : 28)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                .padding(.top, isPopup ? 16 : 36)
 
-                // Lưới Yêu thích (Favorites)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Yêu thích")
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
-                        Spacer()
-                        Button("Xem tất cả", action: onOpenBookmarks)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(GlassTheme.accent(for: colorScheme))
-                    }
-                    .padding(.horizontal, 4)
-
-                    LazyVGrid(columns: favColumns, spacing: 14) {
-                        ForEach(tabManager.bookmarks.prefix(8)) { item in
-                            Button {
-                                tab.load(input: item.urlString)
-                            } label: {
-                                VStack(spacing: 8) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                            .fill(item.tintColor.gradient)
-                                            .frame(width: 56, height: 56)
-                                            .shadow(color: item.tintColor.opacity(0.32), radius: 8, y: 4)
-                                        Text(item.monogram)
-                                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                                            .foregroundColor(.white)
-                                    }
-                                    Text(item.title)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
-                                }
+                // Lưới Yêu thích (có thể bật/tắt)
+                if prefs.startShowFavorites {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Yêu thích")
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Button(action: onOpenBookmarks) {
+                                Text("Xem tất cả")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(GlassTheme.accent(for: colorScheme))
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: 36)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
+                        }
+                        .padding(.horizontal, 4)
+
+                        LazyVGrid(columns: favColumns, spacing: 14) {
+                            ForEach(tabManager.bookmarks.prefix(8)) { item in
                                 Button {
-                                    tabManager.createTab(urlString: item.urlString, isolationMode: .isolated, select: true)
+                                    tab.load(input: item.urlString)
                                 } label: {
-                                    Label("Mở tab tách Cookie mới", systemImage: "person.crop.rectangle.stack")
+                                    VStack(spacing: 8) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .fill(item.tintColor.gradient)
+                                                .frame(width: 58, height: 58)
+                                                .shadow(color: item.tintColor.opacity(0.32), radius: 8, y: 4)
+                                            Text(item.monogram)
+                                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                                .foregroundColor(.white)
+                                        }
+                                        Text(item.title)
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 4)
+                                    .contentShape(Rectangle())
                                 }
-                                Button {
-                                    let created = tabManager.createTab(urlString: item.urlString, isolationMode: .isolated, select: false)
-                                    tabManager.openAsPopup(tabID: created.id)
-                                } label: {
-                                    Label("Mở dạng Pop-up", systemImage: "macwindow.on.rectangle")
-                                }
-                                Button {
-                                    tabManager.createTab(urlString: item.urlString, isolationMode: .privateBrowsing, select: true)
-                                } label: {
-                                    Label("Mở tab Ẩn danh", systemImage: "eye.slash")
-                                }
-                                Divider()
-                                Button(role: .destructive) {
-                                    tabManager.deleteBookmark(item.id)
-                                } label: {
-                                    Label("Xoá dấu trang", systemImage: "trash")
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button {
+                                        tabManager.createTab(urlString: item.urlString, isolationMode: .isolated, select: true)
+                                    } label: {
+                                        Label("Mở tab tách Cookie mới", systemImage: "person.crop.rectangle.stack")
+                                    }
+                                    Button {
+                                        let created = tabManager.createTab(urlString: item.urlString, isolationMode: .isolated, select: false)
+                                        tabManager.openAsPopup(tabID: created.id)
+                                    } label: {
+                                        Label("Mở dạng Pop-up", systemImage: "macwindow.on.rectangle")
+                                    }
+                                    Button {
+                                        tabManager.createTab(urlString: item.urlString, isolationMode: .privateBrowsing, select: true)
+                                    } label: {
+                                        Label("Mở tab Ẩn danh", systemImage: "eye.slash")
+                                    }
+                                    Divider()
+                                    Button(role: .destructive) {
+                                        tabManager.deleteBookmark(item.id)
+                                    } label: {
+                                        Label("Xoá dấu trang", systemImage: "trash")
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.top, (!prefs.startShowClock && !prefs.startShowQuickActions) ? 32 : 0)
+                    .transition(.opacity)
                 }
 
-                // Danh sách Gần đây (ẩn khi ở tab Ẩn danh)
-                if !isPrivate {
+                // Danh sách Gần đây (có thể bật/tắt, tự ẩn khi ở tab Ẩn danh)
+                if !isPrivate && prefs.startShowRecentHistory {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Gần đây")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -199,11 +191,11 @@ struct StartPageView: View {
                                             }
                                             Spacer()
                                             Image(systemName: "arrow.up.right")
-                                                .font(.system(size: 12, weight: .semibold))
+                                                .font(.system(size: 13, weight: .semibold))
                                                 .foregroundColor(.secondary)
                                         }
                                         .padding(.horizontal, 16)
-                                        .padding(.vertical, 13)
+                                        .frame(minHeight: 54)
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
@@ -216,12 +208,17 @@ struct StartPageView: View {
                         }
                         .liquidGlass(tier: .surface, cornerRadius: 24, shadowRadius: 8)
                     }
+                    .transition(.opacity)
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.bottom, isPopup ? 20 : 126)
+            .padding(.bottom, isPopup ? 24 : 152)
             .frame(maxWidth: 860)
             .frame(maxWidth: .infinity)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: prefs.startShowClock)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: prefs.startShowQuickActions)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: prefs.startShowFavorites)
+            .animation(.spring(response: 0.32, dampingFraction: 0.85), value: prefs.startShowRecentHistory)
         }
         .background(Color.clear)
     }
@@ -253,16 +250,17 @@ private struct StartQuickChip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
             }
             .foregroundColor(.primary)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .liquidGlass(tier: .surface, cornerRadius: 18, shadowRadius: 6)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 42)
+            .contentShape(Capsule())
+            .liquidGlass(tier: .surface, cornerRadius: 21, shadowRadius: 6)
         }
         .buttonStyle(.plain)
     }

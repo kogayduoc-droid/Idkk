@@ -224,13 +224,25 @@ final class TabManager: ObservableObject {
                 activeTabID = other
             }
         }
-        if layoutMode == .splitVertical {
-            layoutMode = .single
-        }
-        floatingTabID = tabID
+
+        let wasMultiLayout = (layoutMode != .single)
+        isShowingGridOverlay = false
         isFloatingMinimized = false
         isFloatingMaximized = false
-        isShowingGridOverlay = false
+
+        if wasMultiLayout {
+            // Tách rõ 2 nhịp để Split/Grid dismantle WebViewContainer cũ xong hẳn trước khi Pop-up mount lại WKWebView
+            floatingTabID = nil
+            layoutMode = .single
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.floatingTabID = tabID
+                self.tab(for: tabID)?.webView.setNeedsLayout()
+            }
+        } else {
+            floatingTabID = tabID
+            tab(for: tabID)?.webView.setNeedsLayout()
+        }
         triggerLightHaptic()
     }
 

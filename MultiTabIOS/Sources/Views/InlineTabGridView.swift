@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Màn hình Quản lý Tab phủ kính mờ chuẩn GlassWeb iOS 26:
-/// Segmented pill `Tab (N) | Ẩn danh (M)` + nút `Xong`, lưới thẻ kính bo 24pt có ảnh chụp thật
-/// cùng 2 nút `Chia` (mở Chia đôi) và `Pop-up` (mở cửa sổ nổi) trên từng thẻ.
+/// - Nút xoá tab `×` tách riêng với vùng chạm 44×44 cực nhạy, không bị contextMenu/nút mở tab nuốt chạm
+/// - Hiệu ứng animation mượt khi đóng/mở/lọc tab.
 struct InlineTabGridView: View {
     @ObservedObject var tabManager: TabManager
     let onOpenSettings: (WebViewInstance) -> Void
@@ -21,13 +21,12 @@ struct InlineTabGridView: View {
 
     var body: some View {
         ZStack {
-            // Nền kính mờ phủ toàn màn hình giống `.tab-overlay`
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay(
                     colorScheme == .dark
-                        ? Color(hex: "#020617")!.opacity(0.62)
-                        : Color(hex: "#E2E8F0")!.opacity(0.45)
+                        ? Color(hex: "#020617")!.opacity(0.60)
+                        : Color(hex: "#E2E8F0")!.opacity(0.42)
                 )
                 .ignoresSafeArea()
 
@@ -36,51 +35,54 @@ struct InlineTabGridView: View {
                 HStack(spacing: 10) {
                     HStack(spacing: 4) {
                         Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
                                 showingPrivateGroup = false
                             }
                         } label: {
                             Text("Tab (\(tabManager.normalTabs.count))")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(!showingPrivateGroup ? Color(hex: "#0F172A")! : .primary)
-                                .padding(.horizontal, 14)
-                                .frame(height: 34)
+                                .padding(.horizontal, 16)
+                                .frame(height: 38)
                                 .background(!showingPrivateGroup ? Color.white : Color.clear)
                                 .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
 
                         Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
                                 showingPrivateGroup = true
                             }
                         } label: {
                             Text("Ẩn danh (\(tabManager.privateTabs.count))")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(showingPrivateGroup ? .white : .primary)
-                                .padding(.horizontal, 14)
-                                .frame(height: 34)
+                                .padding(.horizontal, 16)
+                                .frame(height: 38)
                                 .background(showingPrivateGroup ? GlassTheme.privateAccent : Color.clear)
                                 .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(4)
-                    .liquidGlass(tier: .standard, cornerRadius: 22, shadowRadius: 8)
+                    .liquidGlass(tier: .standard, cornerRadius: 24, shadowRadius: 10)
 
                     Spacer()
 
                     Button(action: onDismiss) {
                         Text("Xong")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundColor(GlassTheme.accent(for: colorScheme))
-                            .padding(.horizontal, 18)
-                            .frame(height: 38)
-                            .liquidGlass(tier: .standard, cornerRadius: 19, shadowRadius: 8)
+                            .padding(.horizontal, 20)
+                            .frame(height: 44)
+                            .contentShape(Capsule())
+                            .liquidGlass(tier: .standard, cornerRadius: 22, shadowRadius: 10)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 10)
 
@@ -89,7 +91,7 @@ struct InlineTabGridView: View {
                     if displayedTabs.isEmpty {
                         VStack(spacing: 14) {
                             Image(systemName: showingPrivateGroup ? "eye.slash" : "rectangle.stack")
-                                .font(.system(size: 36))
+                                .font(.system(size: 38))
                                 .foregroundColor(.secondary)
                             Text(showingPrivateGroup ? "Chưa có tab Ẩn danh nào" : "Chưa có tab nào")
                                 .font(.subheadline.weight(.medium))
@@ -101,10 +103,10 @@ struct InlineTabGridView: View {
                                 )
                                 onDismiss()
                             }
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 18)
-                            .frame(height: 38)
+                            .padding(.horizontal, 22)
+                            .frame(height: 44)
                             .background(showingPrivateGroup ? GlassTheme.privateAccent : GlassTheme.accent(for: colorScheme))
                             .clipShape(Capsule())
                         }
@@ -119,42 +121,54 @@ struct InlineTabGridView: View {
                                     tab: tab,
                                     isActive: isActive,
                                     onSelect: {
-                                        tabManager.focusTabInSingleMode(tab.id)
-                                        onDismiss()
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                                            tabManager.focusTabInSingleMode(tab.id)
+                                            onDismiss()
+                                        }
                                     },
                                     onClose: {
-                                        tabManager.closeTab(tab.id)
+                                        tabManager.triggerLightHaptic()
+                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                            tabManager.closeTab(tab.id)
+                                        }
                                     },
                                     onSplit: {
-                                        tabManager.openInSplit(secondaryTabID: tab.id)
-                                        onDismiss()
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                                            tabManager.openInSplit(secondaryTabID: tab.id)
+                                            onDismiss()
+                                        }
                                     },
                                     onPopup: {
-                                        tabManager.openAsPopup(tabID: tab.id)
-                                        onDismiss()
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                                            tabManager.openAsPopup(tabID: tab.id)
+                                            onDismiss()
+                                        }
                                     },
                                     onPin: { tabManager.togglePinTab(tab.id) },
                                     onDuplicate: { tabManager.duplicateTab(tab, newIsolatedSession: true) },
                                     onSettings: { onOpenSettings(tab) }
                                 )
+                                .transition(.scale(scale: 0.88).combined(with: .opacity))
                             }
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, 16)
                         .padding(.top, 4)
-                        .padding(.bottom, 96)
+                        .padding(.bottom, 100)
+                        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: displayedTabs.map(\.id))
                     }
                 }
 
-                // Thanh thao tác đáy của Tab Switcher
+                // Thanh thao tác đáy của Tab Switcher (hitbox >= 46pt)
                 HStack(spacing: 10) {
                     Button {
                         confirmCloseAll = true
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(GlassTheme.trafficRed)
-                            .frame(width: 42, height: 42)
-                            .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                            .frame(width: 48, height: 48)
+                            .contentShape(Circle())
+                            .liquidGlass(tier: .standard, cornerRadius: 24, shadowRadius: 10)
                     }
                     .buttonStyle(.plain)
 
@@ -164,10 +178,11 @@ struct InlineTabGridView: View {
                             onDismiss()
                         } label: {
                             Image(systemName: "arrow.uturn.backward")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundColor(.primary)
-                                .frame(width: 42, height: 42)
-                                .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Circle())
+                                .liquidGlass(tier: .standard, cornerRadius: 24, shadowRadius: 10)
                         }
                         .buttonStyle(.plain)
                     }
@@ -177,14 +192,15 @@ struct InlineTabGridView: View {
                     Button(action: onOpenBatchSheet) {
                         HStack(spacing: 6) {
                             Image(systemName: "square.stack.3d.up")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 14, weight: .semibold))
                             Text("Mở hàng loạt")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                         }
                         .foregroundColor(.primary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 42)
-                        .liquidGlass(tier: .standard, cornerRadius: 21, shadowRadius: 8)
+                        .padding(.horizontal, 16)
+                        .frame(height: 48)
+                        .contentShape(Capsule())
+                        .liquidGlass(tier: .standard, cornerRadius: 24, shadowRadius: 10)
                     }
                     .buttonStyle(.plain)
 
@@ -194,16 +210,17 @@ struct InlineTabGridView: View {
                         onDismiss()
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.system(size: 20, weight: .bold))
                             .foregroundColor(.white)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 50, height: 50)
                             .background(showingPrivateGroup ? GlassTheme.privateAccent : GlassTheme.accent(for: colorScheme))
                             .clipShape(Circle())
                             .shadow(color: GlassTheme.accent(for: colorScheme).opacity(0.35), radius: 8, y: 3)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
         }
@@ -243,87 +260,116 @@ private struct GlassTabCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header monospace: tên miền + nút ×
-            HStack(spacing: 5) {
-                if tab.config.isPinned {
-                    Image(systemName: "pin.fill")
-                        .font(.system(size: 9))
-                        .foregroundColor(.orange)
+            // Header monospace với nút xoá × hitbox 42×42 riêng biệt, dễ bấm
+            HStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    if tab.config.isPinned {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 9))
+                            .foregroundColor(.orange)
+                    }
+                    Circle()
+                        .fill(tab.config.isolationMode == .isolated ? Color.purple : (tab.config.isolationMode == .privateBrowsing ? GlassTheme.privateAccent : Color.blue))
+                        .frame(width: 6, height: 6)
+
+                    Text(tab.displayHost)
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
-                Circle()
-                    .fill(tab.config.isolationMode == .isolated ? Color.purple : (tab.config.isolationMode == .privateBrowsing ? GlassTheme.privateAccent : Color.blue))
-                    .frame(width: 6, height: 6)
-
-                Text(tab.displayHost)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
+                .padding(.leading, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onSelect)
 
                 Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.secondary)
-                        .frame(width: 24, height: 24)
+                    ZStack {
+                        Circle()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08))
+                            .frame(width: 26, height: 26)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.primary)
+                    }
+                    .frame(width: 42, height: 42)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Đóng tab")
             }
-            .padding(.horizontal, 12)
-            .frame(height: 36)
+            .frame(height: 42)
             .overlay(Divider(), alignment: .bottom)
 
-            // Thân thẻ: ảnh chụp thật của WebView hoặc biểu tượng chữ cái 44×44 chuẩn GlassWeb
-            Button(action: onSelect) {
-                ZStack {
-                    if let snapshot = tab.thumbnail, !tab.config.isStartPage {
-                        Image(uiImage: snapshot)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(maxWidth: .infinity, minHeight: 116, maxHeight: 116)
-                            .clipped()
-                    } else {
-                        VStack(spacing: 8) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(accentColor.gradient)
-                                    .frame(width: 44, height: 44)
-                                Text(String(tab.displayTitle.prefix(1)).uppercased())
-                                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                                    .foregroundColor(.white)
-                            }
-                            Text(tab.displayTitle)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.primary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 10)
+            // Thân thẻ: chạm mở tab, giữ lâu hiện menu nâng cao (không gắn contextMenu lên nút ×)
+            ZStack {
+                if let snapshot = tab.thumbnail, !tab.config.isStartPage {
+                    Image(uiImage: snapshot)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(maxWidth: .infinity, minHeight: 114, maxHeight: 114)
+                        .clipped()
+                } else {
+                    VStack(spacing: 8) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(accentColor.gradient)
+                                .frame(width: 46, height: 46)
+                            Text(String(tab.displayTitle.prefix(1)).uppercased())
+                                .font(.system(size: 19, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 116, maxHeight: 116)
+                        Text(tab.displayTitle)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 10)
                     }
+                    .frame(maxWidth: .infinity, minHeight: 114, maxHeight: 114)
                 }
             }
-            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onSelect)
+            .contextMenu {
+                Button(action: onPin) {
+                    Label(tab.config.isPinned ? "Bỏ ghim tab" : "Ghim tab", systemImage: tab.config.isPinned ? "pin.slash" : "pin")
+                }
+                Button(action: onSettings) {
+                    Label("Cài đặt trang web & Tab", systemImage: "slider.horizontal.3")
+                }
+                Button(action: onDuplicate) {
+                    Label("Nhân bản", systemImage: "plus.square.on.square")
+                }
+                Button { tab.reload() } label: {
+                    Label("Tải lại", systemImage: "arrow.clockwise")
+                }
+                Divider()
+                Button(role: .destructive, action: onClose) {
+                    Label("Đóng tab", systemImage: "xmark.circle")
+                }
+            }
 
-            // 2 nút hành động đáy thẻ: Chia | Pop-up
-            HStack(spacing: 6) {
+            // 2 nút hành động đáy thẻ: Chia | Pop-up (hitbox 36pt cao)
+            HStack(spacing: 8) {
                 Button(action: onSplit) {
                     Text("Chia")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
-                        .background(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                        .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08))
                         .clipShape(Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
                 Button(action: onPopup) {
                     Text("Pop-up")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
-                        .background(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                        .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08))
                         .clipShape(Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -335,25 +381,7 @@ private struct GlassTabCard: View {
             cornerRadius: 24,
             borderColor: isActive ? accentColor : nil,
             borderWidth: isActive ? 2 : 1,
-            shadowRadius: 10
+            shadowRadius: 12
         )
-        .contextMenu {
-            Button(action: onPin) {
-                Label(tab.config.isPinned ? "Bỏ ghim tab" : "Ghim tab", systemImage: tab.config.isPinned ? "pin.slash" : "pin")
-            }
-            Button(action: onSettings) {
-                Label("Cài đặt trang web & Tab", systemImage: "slider.horizontal.3")
-            }
-            Button(action: onDuplicate) {
-                Label("Nhân bản (Tách Cookie mới)", systemImage: "plus.square.on.square")
-            }
-            Button { tab.reload() } label: {
-                Label("Tải lại", systemImage: "arrow.clockwise")
-            }
-            Divider()
-            Button(role: .destructive, action: onClose) {
-                Label("Đóng tab", systemImage: "xmark.circle")
-            }
-        }
     }
 }

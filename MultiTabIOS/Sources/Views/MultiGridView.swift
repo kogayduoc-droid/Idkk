@@ -312,45 +312,50 @@ private struct SplitPaneCard: View {
 
                 Button(action: onCycleTab) {
                     Text("Đổi tab")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(GlassTheme.accent(for: colorScheme))
-                        .padding(.horizontal, 8)
-                        .frame(height: 26)
-                        .background(GlassTheme.accent(for: colorScheme).opacity(0.12))
+                        .padding(.horizontal, 10)
+                        .frame(height: 32)
+                        .background(GlassTheme.accent(for: colorScheme).opacity(0.14))
                         .clipShape(Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
                 Button(action: onOpenPopup) {
                     Image(systemName: "macwindow.on.rectangle")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(.secondary)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 36, height: 42)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Mở Pop-up")
 
                 Button(action: onSettings) {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.secondary)
-                        .frame(width: 26, height: 26)
+                        .frame(width: 36, height: 42)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 if isSecondary {
                     Button(action: onCloseSplit) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.secondary)
-                            .frame(width: 26, height: 26)
+                            .frame(width: 36, height: 42)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Đóng chia")
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(height: 40)
+            .padding(.leading, 12)
+            .padding(.trailing, 4)
+            .frame(height: 44)
             .overlay(Divider(), alignment: .bottom)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
