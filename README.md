@@ -10,10 +10,10 @@
 
 <p align="center">
   <a href="https://github.com/kogayduoc-droid/Idkk/releases/latest">
-    <img src="https://img.shields.io/badge/T%E1%BA%A3i_IPA-v2.1.0-2563EB?style=for-the-badge&logo=apple&logoColor=white" alt="Tải IPA" />
+    <img src="https://img.shields.io/badge/T%E1%BA%A3i_IPA-v2.2.0-7C3AED?style=for-the-badge&logo=apple&logoColor=white" alt="Tải IPA" />
   </a>
   <img src="https://img.shields.io/badge/iOS-16.0+-0F172A?style=for-the-badge" alt="iOS 16+" />
-  <img src="https://img.shields.io/badge/SwiftUI-WebKit-F05138?style=for-the-badge&logo=swift&logoColor=white" alt="SwiftUI" />
+  <img src="https://img.shields.io/badge/SwiftUI-WebKit-F97316?style=for-the-badge&logo=swift&logoColor=white" alt="SwiftUI" />
 </p>
 
 ---
@@ -24,14 +24,14 @@
 
 ## Tính năng nổi bật
 
-- **Giao diện Liquid Glass iOS 26**: 4 hình nền kính lỏng có chế độ chuyển động, đổi ảnh nền từ thư viện, tuỳ chỉnh Màn hình chính, thanh điều hướng nổi tách cụm ở đáy và ngăn kéo Menu nhanh.
-- **Đa cửa sổ thực thụ**: Chia đôi màn hình kéo giãn được, Cửa sổ nổi **Pop-up** có 3 chấm đèn giao thông (đóng / thu gọn thành chip / phóng to / kéo thả mượt) và lưới 2×2, 2×3.
+- **Liquid Glass Neon (Tím sâu & Cam ấm)**: Kính mờ phản chiếu bóng gương, 5 hình nền chuyển động + chọn ảnh nền từ Thư viện, tuỳ chỉnh Màn hình chính và ẩn/hiện thanh điều hướng linh hoạt.
+- **Đa cửa sổ thực thụ**: Chia đôi màn hình tự thích ứng dọc/ngang khi xoay máy, Cửa sổ nổi **Pop-up** đèn giao thông (đóng / thu gọn chip / phóng to / kéo thả mượt) và lưới 2×2, 2×3.
 - **Đa tab & Đa tài khoản**: Tách Cookie riêng từng tab (`WKWebsiteDataStore`), Trình chuyển tab kính mờ phân tách **Tab / Ẩn danh**, mở hàng loạt 2–12 tab cùng lúc.
 - **Tiện ích chuẩn Orion**: Chặn quảng cáo & trình theo dõi gốc WebKit, Chế độ Đọc, Dark Mode cho trang web, Tìm trong trang, xuất PDF toàn trang, phát âm thanh nền, Auto-Refresh, đổi User-Agent và giữ sáng màn hình.
 
 ## Cài đặt (.ipa)
 
-1. Tải `MultiTab-v2.1.0.ipa` tại **[Releases](https://github.com/kogayduoc-droid/Idkk/releases/latest)**.
+1. Tải `MultiTab-v2.2.0.ipa` tại **[Releases](https://github.com/kogayduoc-droid/Idkk/releases/latest)**.
 2. Cài lên thiết bị qua **TrollStore**, **AltStore**, **SideStore**, **Sideloadly** hoặc **ESign**.
 
 ## Build bằng Xcode

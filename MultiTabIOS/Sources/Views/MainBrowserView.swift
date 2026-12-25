@@ -1,16 +1,21 @@
 import SwiftUI
 
-/// Màn hình chính chuẩn GlassWeb Browser — Liquid Glass iOS 26:
-/// Duyệt web tràn viền trên 4 hình nền kính lỏng, thanh điều hướng nổi tách cụm ở đáy,
-/// Chia màn hình kéo giãn được, Cửa sổ Pop-up đèn giao thông thu gọn thành chip,
-/// Trình chuyển Tab kính mờ (Tab / Ẩn danh) và Ngăn kéo Menu nhanh + Hình nền.
+/// Màn hình chính chuẩn Liquid Glass iOS 26 (Neon Purple-Orange):
+/// - Tự ẩn thanh điều hướng khi gõ phím trong trang web (sửa triệt để lỗi bàn phím đẩy dock lên giữa màn hình)
+/// - Cho phép ẩn/hiện thanh điều hướng bằng vuốt xuống hoặc nút trong Menu (hiện nút nhỏ gọn ở góc phải dưới để mở lại)
+/// - Tự đồng bộ `bottomInset` cho WKWebView & Split View theo hướng xoay màn hình để dock không bao giờ che nội dung tab.
 struct MainBrowserView: View {
     @ObservedObject var tabManager: TabManager
     @StateObject private var wallpaperStore = CustomWallpaperStore.shared
+    @StateObject private var keyboard = KeyboardObserver()
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+
     @State private var drawerPage: GlassDrawerPage?
+    @State private var isDockHidden = false
+    @State private var isURLFocused = false
     @State private var showingBatchSheet = false
     @State private var showingAppSettings = false
     @State private var showingFindBar = false
@@ -24,10 +29,32 @@ struct MainBrowserView: View {
         let items: [Any]
     }
 
+    /// Đang nhập liệu trong ô input của trang web (không phải thanh URL) -> ẩn thanh điều hướng để không che trang web
+    private var isTypingInWebPage: Bool {
+        keyboard.isVisible && !isURLFocused && !showingFindBar && drawerPage == nil
+    }
+
+    private var isDockVisible: Bool {
+        !tabManager.isFocusMode && !tabManager.isShowingGridOverlay && !isDockHidden && !isTypingInWebPage
+    }
+
+    private var isCompactLandscape: Bool {
+        verticalSizeClass == .compact
+    }
+
+    /// Khoảng đệm đáy dành cho WKWebView / Split View để cuộn qua được thanh điều hướng mà không bị che nút
+    private var dockReserveHeight: CGFloat {
+        guard isDockVisible else { return 0 }
+        if isCompactLandscape || horizontalSizeClass == .regular {
+            return 66
+        }
+        return 124
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Hình nền kính lỏng (hỗ trợ ảnh từ thư viện & hiệu ứng chuyển động)
+                // Hình nền kính lỏng (Tím Cam Neon, Ảnh thư viện, Nền động)
                 GlassWallpaperView(
                     wallpaper: tabManager.preferences.wallpaper,
                     isPrivateMode: tabManager.isPrivateModeActive,
@@ -50,6 +77,7 @@ struct MainBrowserView: View {
                         if tabManager.layoutMode == .single {
                             SingleTabWebStack(
                                 tabManager: tabManager,
+                                bottomInset: dockReserveHeight,
                                 onOpenBatchSheet: { showingBatchSheet = true },
                                 onOpenBookmarks: {
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
@@ -61,6 +89,7 @@ struct MainBrowserView: View {
                         } else {
                             MultiGridView(
                                 tabManager: tabManager,
+                                bottomReserveHeight: dockReserveHeight,
                                 onOpenSettings: { tab in settingsTargetTab = tab },
                                 onOpenBatchSheet: { showingBatchSheet = true },
                                 onOpenBookmarks: {
@@ -76,7 +105,7 @@ struct MainBrowserView: View {
                     .animation(.spring(response: 0.36, dampingFraction: 0.86), value: tabManager.layoutMode)
                 }
 
-                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo di chuyển mượt không giật + resize)
+                // Lớp cửa sổ Pop-up nổi (traffic lights + kéo mượt không giật + resize)
                 if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
                     FloatingTabPiPView(
                         tabManager: tabManager,
@@ -96,19 +125,19 @@ struct MainBrowserView: View {
                 }
 
                 // Lớp gradient đen mềm ở đáy tách biệt rõ ràng cụm thanh công cụ khỏi nền/trang web
-                if !tabManager.isFocusMode && !tabManager.isShowingGridOverlay {
+                if isDockVisible {
                     VStack(spacing: 0) {
                         Spacer()
                         LinearGradient(
                             stops: [
                                 .init(color: .clear, location: 0.0),
-                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.16), location: 0.45),
-                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.72 : 0.42), location: 1.0)
+                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.16), location: 0.45),
+                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.74 : 0.44), location: 1.0)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
-                        .frame(height: horizontalSizeClass == .compact ? 176 : 124)
+                        .frame(height: (isCompactLandscape || horizontalSizeClass == .regular) ? 104 : 172)
                     }
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
@@ -116,7 +145,8 @@ struct MainBrowserView: View {
                     .zIndex(35)
                 }
 
-                // Khối đáy: Chip Pop-up thu gọn + Toast + Find Bar + Thanh điều hướng nổi tách cụm
+                // Khối đáy: Chip Pop-up thu gọn + Toast + Find Bar + Thanh điều hướng nổi
+                // Chỉ nâng theo bàn phím khi người dùng đang gõ thanh URL hoặc Tìm trong trang!
                 VStack(spacing: 8) {
                     Spacer()
 
@@ -153,10 +183,11 @@ struct MainBrowserView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    if !tabManager.isFocusMode && !tabManager.isShowingGridOverlay {
+                    if isDockVisible {
                         GlassBottomDock(
                             tabManager: tabManager,
                             activeTab: tabManager.activeTab,
+                            isURLFocusedBinding: $isURLFocused,
                             onToggleTabs: {
                                 withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                                     drawerPage = nil
@@ -167,6 +198,11 @@ struct MainBrowserView: View {
                             onToggleMenu: {
                                 withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                                     drawerPage = (drawerPage == nil) ? .menu : nil
+                                }
+                            },
+                            onHideDock: {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                                    isDockHidden = true
                                 }
                             },
                             onOpenWebsiteSettings: {
@@ -180,37 +216,49 @@ struct MainBrowserView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
+                .padding(.bottom, (isURLFocused || showingFindBar) ? max(0, keyboard.height - geo.safeAreaInsets.bottom) : 0)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isDockVisible)
                 .zIndex(40)
 
-                // Nút thoát Chế độ Tràn viền (Focus Mode)
-                if tabManager.isFocusMode {
+                // Nút kính lỏng nhỏ gọn ở góc phải dưới để hiện lại Thanh điều hướng (hoặc thoát Tràn viền)
+                if (isDockHidden || tabManager.isFocusMode) && !tabManager.isShowingGridOverlay && !isTypingInWebPage {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
                             Button {
-                                withAnimation(.easeInOut(duration: 0.2)) {
+                                tabManager.triggerLightHaptic()
+                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                    isDockHidden = false
                                     tabManager.isFocusMode = false
                                 }
                             } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                    Text("Thoát toàn màn hình")
-                                        .font(.caption.weight(.semibold))
+                                HStack(spacing: 6) {
+                                    Image(systemName: "chevron.up")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(GlassTheme.neonGradient)
+                                    Text("\(tabManager.tabs.count)")
+                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                        .foregroundColor(.primary)
                                 }
-                                .foregroundColor(.primary)
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 10)
+                                .frame(height: 40)
+                                .contentShape(Capsule())
+                                .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
                             }
+                            .buttonStyle(.plain)
                             .padding(.trailing, 14)
-                            .padding(.bottom, 16)
+                            .padding(.bottom, 12)
+                            .accessibilityLabel("Hiện thanh điều hướng")
                         }
                     }
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
                     .zIndex(45)
                 }
 
-                // Lớp phủ Quản lý Tab (Tab / Ẩn danh + Chia / Pop-up)
+                // Lớp phủ Quản lý Tab
                 if tabManager.isShowingGridOverlay {
                     InlineTabGridView(
                         tabManager: tabManager,
@@ -236,7 +284,7 @@ struct MainBrowserView: View {
                     .zIndex(65)
                 }
 
-                // Ngăn kéo Menu nhanh / Cài đặt hình nền / Dấu trang / Lịch sử
+                // Ngăn kéo Menu nhanh / Hình nền / Dấu trang / Lịch sử
                 GlassQuickDrawer(
                     tabManager: tabManager,
                     wallpaperStore: wallpaperStore,
@@ -267,6 +315,11 @@ struct MainBrowserView: View {
                             sharePayload = SharePayload(items: [url])
                         } else {
                             showToast("Mở một trang web để chia sẻ liên kết")
+                        }
+                    },
+                    onHideDock: {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                            isDockHidden = true
                         }
                     },
                     onOpenFullSettings: { showingAppSettings = true },
@@ -353,6 +406,7 @@ struct MainBrowserView: View {
 /// Giữ toàn bộ các tab đang mở sống song song trong ZStack để chuyển tab tức thì không bị tải lại.
 private struct SingleTabWebStack: View {
     @ObservedObject var tabManager: TabManager
+    let bottomInset: CGFloat
     let onOpenBatchSheet: () -> Void
     let onOpenBookmarks: () -> Void
 
@@ -381,6 +435,7 @@ private struct SingleTabWebStack: View {
                     SingleTabContentView(
                         tabManager: tabManager,
                         tab: tab,
+                        bottomInset: bottomInset,
                         onOpenBatchSheet: onOpenBatchSheet,
                         onOpenBookmarks: onOpenBookmarks
                     )
@@ -396,6 +451,7 @@ private struct SingleTabWebStack: View {
 private struct SingleTabContentView: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var tab: WebViewInstance
+    let bottomInset: CGFloat
     let onOpenBatchSheet: () -> Void
     let onOpenBookmarks: () -> Void
 
@@ -409,7 +465,7 @@ private struct SingleTabContentView: View {
                     onOpenBookmarks: onOpenBookmarks
                 )
             } else {
-                WebViewContainer(webView: tab.webView)
+                WebViewContainer(webView: tab.webView, bottomInset: bottomInset)
                     .ignoresSafeArea(edges: .bottom)
             }
 

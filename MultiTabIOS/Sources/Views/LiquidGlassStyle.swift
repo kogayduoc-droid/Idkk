@@ -1,13 +1,26 @@
 import SwiftUI
 
-/// Bảng màu chuẩn Liquid Glass iOS 26.
+/// Bảng màu Liquid Glass Neon (tím sâu & cam ấm rực rỡ, độ tương phản cao, phản chiếu bóng mượt).
 enum GlassTheme {
     static func accent(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#60A5FA")! : Color(hex: "#2563EB")!
+        colorScheme == .dark ? Color(hex: "#FB923C")! : Color(hex: "#7C3AED")!
     }
 
-    static let privateAccent = Color(hex: "#6366F1")!
-    static let starAmber = Color(hex: "#F59E0B")!
+    static let neonPurple = Color(hex: "#7C3AED")!
+    static let neonDeepPurple = Color(hex: "#2E1065")!
+    static let neonOrange = Color(hex: "#F97316")!
+    static let neonWarmAmber = Color(hex: "#FDBA74")!
+
+    static var neonGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(hex: "#8B5CF6")!, Color(hex: "#EC4899")!, Color(hex: "#F97316")!],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    static let privateAccent = Color(hex: "#818CF8")!
+    static let starAmber = Color(hex: "#FBBF24")!
     static let trafficRed = Color(hex: "#F43F5E")!
     static let trafficYellow = Color(hex: "#FBBF24")!
     static let trafficGreen = Color(hex: "#10B981")!
@@ -15,12 +28,12 @@ enum GlassTheme {
 
 enum TabPastelPalette {
     static let lightHeaders: [String] = [
-        "#2563EB",
-        "#0EA5E9",
-        "#4F46E5",
-        "#0D9488",
+        "#8B5CF6",
+        "#F97316",
+        "#EC4899",
         "#6366F1",
-        "#334155"
+        "#FB923C",
+        "#0EA5E9"
     ]
 
     static func hex(forIndex index: Int) -> String {
@@ -28,14 +41,14 @@ enum TabPastelPalette {
     }
 }
 
-/// 3 cấp độ vật liệu kính lỏng iOS 26 (standard, strong, surface).
+/// 3 cấp độ kính lỏng iOS 26 có phản chiếu bóng mượt (glossy highlights).
 enum GlassTier {
     case standard
     case strong
     case surface
 }
 
-/// Hình nền hỗ trợ: Ảnh từ thư viện (PhotosPicker), 4 nền kính lỏng tĩnh, và chế độ Chuyển động mượt (Live Mesh).
+/// Hình nền hỗ trợ: Ảnh từ thư viện, 5 chủ đề kính lỏng (nổi bật Tím Cam Neon) và chế độ Chuyển động mượt.
 struct GlassWallpaperView: View {
     let wallpaper: GlassWallpaper
     let isPrivateMode: Bool
@@ -68,6 +81,55 @@ struct GlassWallpaperView: View {
                         .clipped()
                 } else {
                     switch effectiveWallpaper {
+                    case .neonSunset:
+                        // Bảng màu Tím sâu + Cam ấm rực rỡ theo prompt Liquid Glass
+                        LinearGradient(
+                            colors: [
+                                Color(hex: "#120622")!,
+                                Color(hex: "#230B3E")!,
+                                Color(hex: "#190B24")!
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [Color(hex: "#7C3AED")!.opacity(0.88), Color(hex: "#4C1D95")!.opacity(0.35), .clear],
+                                    center: .center,
+                                    startRadius: 10,
+                                    endRadius: maxSide * 0.52
+                                )
+                            )
+                            .frame(width: maxSide * 0.95, height: maxSide * 0.95)
+                            .blur(radius: 55)
+                            .offset(x: -w * 0.28 + shiftX, y: -h * 0.30 + shiftY)
+
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [Color(hex: "#FB923C")!.opacity(0.85), Color(hex: "#EA580C")!.opacity(0.45), .clear],
+                                    center: .center,
+                                    startRadius: 10,
+                                    endRadius: maxSide * 0.48
+                                )
+                            )
+                            .frame(width: maxSide * 0.88, height: maxSide * 0.88)
+                            .blur(radius: 60)
+                            .offset(x: w * 0.32 - shiftX, y: h * 0.22 - shiftY)
+
+                        Circle()
+                            .fill(Color(hex: "#C026D3")!.opacity(0.45))
+                            .frame(width: maxSide * 0.72, height: maxSide * 0.72)
+                            .blur(radius: 75)
+                            .offset(x: w * 0.14 + shiftX * 0.6, y: -h * 0.12 - shiftY * 0.5)
+
+                        Circle()
+                            .fill(Color(hex: "#FDBA74")!.opacity(0.32))
+                            .frame(width: maxSide * 0.55, height: maxSide * 0.55)
+                            .blur(radius: 65)
+                            .offset(x: -w * 0.24 - shiftX * 0.5, y: h * 0.36 + shiftY * 0.6)
+
                     case .lightSilk:
                         LinearGradient(
                             colors: [Color(hex: "#F8FAFC")!, Color(hex: "#E2E8F0")!, Color(hex: "#EEF2FF")!],
@@ -145,8 +207,8 @@ struct GlassWallpaperView: View {
 
                 if includeOverlay {
                     (colorScheme == .dark || effectiveWallpaper.prefersDarkTheme
-                        ? Color(hex: "#020617")!.opacity(customImage != nil && !isPrivateMode ? 0.38 : 0.28)
-                        : Color.white.opacity(customImage != nil && !isPrivateMode ? 0.14 : 0.12))
+                        ? Color(hex: "#090412")!.opacity(customImage != nil && !isPrivateMode ? 0.36 : 0.16)
+                        : Color.white.opacity(customImage != nil && !isPrivateMode ? 0.14 : 0.10))
                 }
             }
             .clipped()
@@ -173,11 +235,7 @@ struct GlassWallpaperView: View {
     }
 }
 
-/// Hiệu ứng Liquid Glass chuẩn iOS 26:
-/// - Trong suốt sâu hơn để ánh sáng nền khúc xạ rõ nét
-/// - Lớp bóng gương phản chiếu phía trên (optical top sheen)
-/// - Viền phản quang 3D (specular rim gradient sáng góc trên-trái & dưới-phải)
-/// - Đổ bóng đa tầng tạo cảm giác thấu kính kính lỏng nổi trên màn hình.
+/// Hiệu ứng Liquid Glass bóng mượt (frosted glass + glossy highlights + subtle neon purple/orange reflections + soft depth).
 struct LiquidGlassModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     let tier: GlassTier
@@ -199,8 +257,16 @@ struct LiquidGlassModifier: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 colors: isDark
-                                    ? [Color.white.opacity(0.14), Color.white.opacity(0.04), Color.black.opacity(0.18)]
-                                    : [Color.white.opacity(0.56), Color.white.opacity(0.24), Color.white.opacity(0.36)],
+                                    ? [
+                                        Color(hex: "#A855F7")!.opacity(0.14),
+                                        Color.white.opacity(0.06),
+                                        Color(hex: "#F97316")!.opacity(0.11)
+                                    ]
+                                    : [
+                                        Color.white.opacity(0.62),
+                                        Color.white.opacity(0.28),
+                                        Color(hex: "#FDBA74")!.opacity(0.16)
+                                    ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -210,8 +276,15 @@ struct LiquidGlassModifier: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 colors: isDark
-                                    ? [Color.white.opacity(0.16), Color(red: 0.08, green: 0.10, blue: 0.15).opacity(0.68)]
-                                    : [Color.white.opacity(0.76), Color(hex: "#F8FAFC")!.opacity(0.56)],
+                                    ? [
+                                        Color(hex: "#3B0764")!.opacity(0.45),
+                                        Color(red: 0.08, green: 0.06, blue: 0.14).opacity(0.72),
+                                        Color(hex: "#7C2D12")!.opacity(0.28)
+                                    ]
+                                    : [
+                                        Color.white.opacity(0.80),
+                                        Color(hex: "#FAF5FF")!.opacity(0.66)
+                                    ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -221,23 +294,24 @@ struct LiquidGlassModifier: ViewModifier {
                         shape.fill(
                             LinearGradient(
                                 colors: isDark
-                                    ? [Color.white.opacity(0.10), Color.white.opacity(0.03)]
-                                    : [Color.white.opacity(0.46), Color.white.opacity(0.22)],
+                                    ? [Color(hex: "#7C3AED")!.opacity(0.12), Color.white.opacity(0.04)]
+                                    : [Color.white.opacity(0.50), Color.white.opacity(0.24)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                     }
 
-                    // Lớp phản chiếu quang học ở nửa trên (iOS 26 specular dome sheen)
+                    // Phản chiếu bóng gương sắc nét ở nửa trên (glossy liquid highlight)
                     shape.fill(
                         LinearGradient(
-                            colors: [
-                                Color.white.opacity(isDark ? 0.16 : 0.42),
-                                Color.white.opacity(0.0)
+                            stops: [
+                                .init(color: Color.white.opacity(isDark ? 0.28 : 0.58), location: 0.0),
+                                .init(color: Color.white.opacity(isDark ? 0.06 : 0.16), location: 0.24),
+                                .init(color: Color.clear, location: 0.55)
                             ],
                             startPoint: .top,
-                            endPoint: .center
+                            endPoint: .bottom
                         )
                     )
                     .padding(1)
@@ -248,21 +322,21 @@ struct LiquidGlassModifier: ViewModifier {
                 if let borderColor {
                     shape.strokeBorder(borderColor, lineWidth: borderWidth)
                 } else {
-                    // Viền phản quang 3D chuẩn Liquid Glass iOS 26
+                    // Viền phản quang 3D pha ánh tím sâu & cam ấm tinh tế
                     shape.strokeBorder(
                         LinearGradient(
                             colors: isDark
                                 ? [
-                                    Color.white.opacity(0.46),
-                                    Color.white.opacity(0.12),
-                                    Color.white.opacity(0.05),
-                                    Color.white.opacity(0.24)
+                                    Color.white.opacity(0.58),
+                                    Color(hex: "#C084FC")!.opacity(0.32),
+                                    Color.white.opacity(0.10),
+                                    Color(hex: "#FB923C")!.opacity(0.42)
                                 ]
                                 : [
-                                    Color.white.opacity(0.96),
-                                    Color.white.opacity(0.42),
-                                    Color.white.opacity(0.24),
-                                    Color.white.opacity(0.78)
+                                    Color.white.opacity(0.98),
+                                    Color(hex: "#E9D5FF")!.opacity(0.65),
+                                    Color.white.opacity(0.35),
+                                    Color(hex: "#FED7AA")!.opacity(0.75)
                                 ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -273,17 +347,17 @@ struct LiquidGlassModifier: ViewModifier {
             }
             .shadow(
                 color: isDark
-                    ? Color.black.opacity(tier == .surface ? 0.34 : 0.56)
-                    : Color(hex: "#0F172A")!.opacity(tier == .surface ? 0.08 : 0.15),
+                    ? Color(hex: "#1E0538")!.opacity(tier == .surface ? 0.45 : 0.65)
+                    : Color(hex: "#1E1B4B")!.opacity(tier == .surface ? 0.08 : 0.14),
                 radius: shadowRadius,
                 x: 0,
                 y: shadowRadius * 0.42
             )
             .shadow(
                 color: isDark
-                    ? Color.black.opacity(0.22)
-                    : Color(hex: "#0F172A")!.opacity(0.05),
-                radius: 2,
+                    ? Color(hex: "#F97316")!.opacity(0.10)
+                    : Color.white.opacity(0.25),
+                radius: 4,
                 x: 0,
                 y: 1
             )

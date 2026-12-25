@@ -99,7 +99,7 @@ struct AppSettingsSheet: View {
                 }
 
                 Section("Thông tin") {
-                    LabeledContent("Phiên bản", value: "2.1.0")
+                    LabeledContent("Phiên bản", value: "2.2.0")
                     LabeledContent("Động cơ", value: "WebKit + Content Blocker")
                     LabeledContent("Tab đang mở", value: "\(tabManager.tabs.count)")
                 }

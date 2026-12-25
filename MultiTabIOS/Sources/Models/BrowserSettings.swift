@@ -124,8 +124,9 @@ enum DeepLinkPolicy: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// 4 hình nền chuẩn GlassWeb Liquid Glass iOS 26
+/// 5 hình nền chuẩn Liquid Glass iOS 26 (nổi bật với Tím Cam Neon)
 enum GlassWallpaper: String, Codable, CaseIterable, Identifiable {
+    case neonSunset = "neon-sunset"
     case lightSilk = "light-silk"
     case oceanMist = "ocean-mist"
     case darkAurora = "dark-aurora"
@@ -135,6 +136,7 @@ enum GlassWallpaper: String, Codable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
+        case .neonSunset: return "Tím Cam Neon"
         case .lightSilk: return "Lụa Kính"
         case .oceanMist: return "Sương Biển"
         case .darkAurora: return "Cực Quang Đêm"
@@ -144,6 +146,7 @@ enum GlassWallpaper: String, Codable, CaseIterable, Identifiable {
 
     var tagLabel: String {
         switch self {
+        case .neonSunset: return "Neon"
         case .lightSilk: return "Sáng"
         case .oceanMist: return "Trung tính"
         case .darkAurora: return "Tối"
@@ -153,7 +156,7 @@ enum GlassWallpaper: String, Codable, CaseIterable, Identifiable {
 
     var prefersDarkTheme: Bool {
         switch self {
-        case .darkAurora, .privateIndigo: return true
+        case .neonSunset, .darkAurora, .privateIndigo: return true
         case .lightSilk, .oceanMist: return false
         }
     }
@@ -179,8 +182,8 @@ struct BrowserPreferences: Codable, Equatable {
     var searchEngine: SearchEngine = .google
     var toolbarPosition: ToolbarPosition = .bottom
     var showTopTabStrip: Bool = false
-    var appearance: AppAppearance = .light
-    var wallpaper: GlassWallpaper = .lightSilk
+    var appearance: AppAppearance = .dark
+    var wallpaper: GlassWallpaper = .neonSunset
     var animatedWallpaper: Bool = true
     var useCustomPhotoWallpaper: Bool = false
     var splitOrientation: SplitOrientation = .vertical
@@ -205,8 +208,8 @@ struct BrowserPreferences: Codable, Equatable {
         searchEngine = try c.decodeIfPresent(SearchEngine.self, forKey: .searchEngine) ?? .google
         toolbarPosition = try c.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition) ?? .bottom
         showTopTabStrip = try c.decodeIfPresent(Bool.self, forKey: .showTopTabStrip) ?? false
-        appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .light
-        wallpaper = try c.decodeIfPresent(GlassWallpaper.self, forKey: .wallpaper) ?? .lightSilk
+        appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .dark
+        wallpaper = try c.decodeIfPresent(GlassWallpaper.self, forKey: .wallpaper) ?? .neonSunset
         animatedWallpaper = try c.decodeIfPresent(Bool.self, forKey: .animatedWallpaper) ?? true
         useCustomPhotoWallpaper = try c.decodeIfPresent(Bool.self, forKey: .useCustomPhotoWallpaper) ?? false
         splitOrientation = try c.decodeIfPresent(SplitOrientation.self, forKey: .splitOrientation) ?? .vertical

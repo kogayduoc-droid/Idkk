@@ -32,6 +32,7 @@ struct GlassQuickDrawer: View {
     let onOpenFindOnPage: () -> Void
     let onExportPDF: () -> Void
     let onShareCurrentURL: () -> Void
+    let onHideDock: () -> Void
     let onOpenFullSettings: () -> Void
     let onShowToast: (String) -> Void
 
@@ -225,6 +226,10 @@ struct GlassQuickDrawer: View {
                         currentPage = nil
                         onExportPDF()
                     }
+                    DrawerActionPill(icon: "chevron.down.circle", title: "Ẩn thanh") {
+                        currentPage = nil
+                        onHideDock()
+                    }
                     DrawerActionPill(icon: "arrow.up.left.and.arrow.down.right", title: "Tràn viền") {
                         currentPage = nil
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
@@ -259,19 +264,22 @@ struct GlassQuickDrawer: View {
     // MARK: - Cài đặt giao diện, Hình nền Ảnh/Động & Tuỳ chọn Màn hình chính
 
     private var settingsContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let hasCustomPhoto = (wallpaperStore.image != nil && tabManager.preferences.useCustomPhotoWallpaper)
+        let photoButtonTitle = hasCustomPhoto ? "Đổi ảnh nền" : "Chọn ảnh nền"
+
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 themeTogglePill(title: "Sáng", icon: "sun.max.fill", target: .light)
                 themeTogglePill(title: "Tối", icon: "moon.fill", target: .dark)
             }
 
-            // Hình nền: Ảnh từ Thư viện + Chế độ động + 4 nền kính lỏng
+            // Hình nền: Ảnh từ Thư viện + Chế độ động + 5 nền kính lỏng
             HStack {
                 Text("Hình nền")
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundColor(.secondary)
                 Spacer()
-                if wallpaperStore.image != nil && tabManager.preferences.useCustomPhotoWallpaper {
+                if hasCustomPhoto {
                     Button("Dùng nền mặc định") {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             tabManager.preferences.useCustomPhotoWallpaper = false
@@ -290,7 +298,7 @@ struct GlassQuickDrawer: View {
                     HStack(spacing: 7) {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 14, weight: .semibold))
-                        Text(wallpaperStore.image != nil && tabManager.preferences.useCustomPhotoWallpaper ? "Đổi ảnh nền" : "Chọn ảnh nền")
+                        Text(photoButtonTitle)
                             .font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundColor(.primary)

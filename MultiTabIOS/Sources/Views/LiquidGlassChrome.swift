@@ -1,20 +1,30 @@
 import SwiftUI
 
-/// Thanh điều hướng nổi tách cụm chuẩn GlassWeb Liquid Glass iOS 26 với hitbox lớn (>= 44×44pt theo chuẩn Apple HIG).
+/// Thanh điều hướng nổi Liquid Glass Neon (tím sâu & cam ấm):
+/// - Tự chuyển sang 1 hàng gọn khi xoay ngang (Landscape) hoặc trên iPad
+/// - Vuốt xuống để ẩn nhanh thanh điều hướng (hoặc nhấn nút Ẩn trong Menu)
+/// - Đồng bộ `isURLFocusedBinding` để không bị đẩy lên giữa màn hình khi gõ trong trang web.
 struct GlassBottomDock: View {
     @ObservedObject var tabManager: TabManager
     let activeTab: WebViewInstance?
+    @Binding var isURLFocusedBinding: Bool
 
     let onToggleTabs: () -> Void
     let onToggleMenu: () -> Void
+    let onHideDock: () -> Void
     let onOpenWebsiteSettings: () -> Void
     let onOpenBatchSheet: () -> Void
     let onShowToast: (String) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var urlText: String = ""
     @FocusState private var isURLFocused: Bool
+
+    private var useSingleRowLayout: Bool {
+        horizontalSizeClass == .regular || verticalSizeClass == .compact
+    }
 
     private var accentColor: Color {
         GlassTheme.accent(for: colorScheme)
@@ -92,20 +102,23 @@ struct GlassBottomDock: View {
                     }
                 }
                 .liquidGlass(tier: .strong, cornerRadius: 22, shadowRadius: 14)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 540 : 460)
+                .frame(maxWidth: useSingleRowLayout ? 540 : 460)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
-            if horizontalSizeClass == .regular {
-                desktopDock
+            if useSingleRowLayout {
+                singleRowDock
             } else {
-                mobileDock
+                portraitDock
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
+        .padding(.top, 4)
+        .padding(.bottom, verticalSizeClass == .compact ? 6 : 10)
         .onAppear { syncURLDisplay() }
+        .onChange(of: isURLFocused) { focused in
+            isURLFocusedBinding = focused
+        }
         .onChange(of: activeTab?.id) { _ in
             isURLFocused = false
             syncURLDisplay()
@@ -118,72 +131,84 @@ struct GlassBottomDock: View {
         }
     }
 
-    // MARK: - iPhone Split Floating Dock (hitbox 44–52pt thoải mái 1 tay)
+    // MARK: - iPhone Portrait Dock (2 hàng nổi tách cụm)
 
-    private var mobileDock: some View {
+    private var portraitDock: some View {
         VStack(spacing: 8) {
             urlCapsule(height: 48)
 
-            HStack(spacing: 8) {
-                HStack(spacing: 2) {
+            // Khi đang gõ URL, ẩn hàng nút dưới để bàn phím có không gian thoáng
+            if !isURLFocused {
+                HStack(spacing: 8) {
+                    HStack(spacing: 2) {
+                        if let activeTab {
+                            DockBackForwardPair(tab: activeTab, compact: false)
+                        } else {
+                            dockIconButton(systemName: "chevron.left", disabled: true) {}
+                            dockIconButton(systemName: "chevron.right", disabled: true) {}
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(height: 52)
+                    .liquidGlass(tier: .standard, cornerRadius: 26, shadowRadius: 14)
+
+                    Spacer(minLength: 4)
+
+                    newTabMenuButton(size: 52, isStandaloneCircle: true)
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 2) {
+                        splitButton(size: 46)
+                        tabCountBadgeButton(size: 46)
+                        menuButton(size: 46)
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(height: 52)
+                    .liquidGlass(tier: .standard, cornerRadius: 26, shadowRadius: 14)
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .frame(maxWidth: 460)
+    }
+
+    // MARK: - Landscape iPhone & iPad Single-Row Dock (gọn 1 hàng, không che màn hình khi xoay ngang)
+
+    private var singleRowDock: some View {
+        let barHeight: CGFloat = verticalSizeClass == .compact ? 46 : 54
+        let btnSize: CGFloat = verticalSizeClass == .compact ? 40 : 46
+
+        return HStack(spacing: 8) {
+            if !isURLFocused {
+                HStack(spacing: 0) {
                     if let activeTab {
-                        DockBackForwardPair(tab: activeTab)
+                        DockBackForwardPair(tab: activeTab, compact: verticalSizeClass == .compact)
                     } else {
                         dockIconButton(systemName: "chevron.left", disabled: true) {}
                         dockIconButton(systemName: "chevron.right", disabled: true) {}
                     }
                 }
                 .padding(.horizontal, 4)
-                .frame(height: 52)
-                .liquidGlass(tier: .standard, cornerRadius: 26, shadowRadius: 14)
+                .frame(height: barHeight)
+                .liquidGlass(tier: .standard, cornerRadius: barHeight / 2, shadowRadius: 12)
+            }
 
-                Spacer(minLength: 4)
+            urlCapsule(height: barHeight)
+                .frame(maxWidth: isURLFocused ? 640 : 520)
 
-                newTabMenuButton(size: 52, isStandaloneCircle: true)
-
-                Spacer(minLength: 4)
-
-                HStack(spacing: 2) {
-                    splitButton(size: 46)
-                    tabCountBadgeButton(size: 46)
-                    menuButton(size: 46)
+            if !isURLFocused {
+                HStack(spacing: 0) {
+                    newTabMenuButton(size: btnSize, isStandaloneCircle: false)
+                    splitButton(size: btnSize)
+                    tabCountBadgeButton(size: btnSize)
+                    hideDockButton(size: btnSize)
+                    menuButton(size: btnSize)
                 }
                 .padding(.horizontal, 4)
-                .frame(height: 52)
-                .liquidGlass(tier: .standard, cornerRadius: 26, shadowRadius: 14)
+                .frame(height: barHeight)
+                .liquidGlass(tier: .standard, cornerRadius: barHeight / 2, shadowRadius: 12)
             }
-        }
-        .frame(maxWidth: 460)
-    }
-
-    // MARK: - iPad Single-Row Dock
-
-    private var desktopDock: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                if let activeTab {
-                    DockBackForwardPair(tab: activeTab)
-                } else {
-                    dockIconButton(systemName: "chevron.left", disabled: true) {}
-                    dockIconButton(systemName: "chevron.right", disabled: true) {}
-                }
-            }
-            .padding(.horizontal, 6)
-            .frame(height: 56)
-            .liquidGlass(tier: .standard, cornerRadius: 28, shadowRadius: 14)
-
-            urlCapsule(height: 56)
-                .frame(maxWidth: 540)
-
-            HStack(spacing: 2) {
-                newTabMenuButton(size: 46, isStandaloneCircle: false)
-                splitButton(size: 46)
-                tabCountBadgeButton(size: 46)
-                menuButton(size: 46)
-            }
-            .padding(.horizontal, 6)
-            .frame(height: 56)
-            .liquidGlass(tier: .standard, cornerRadius: 28, shadowRadius: 14)
         }
         .frame(maxWidth: 880)
     }
@@ -250,9 +275,13 @@ struct GlassBottomDock: View {
                     }
                 }
 
-            if isURLFocused && !urlText.isEmpty {
+            if isURLFocused {
                 Button {
-                    urlText = ""
+                    if !urlText.isEmpty {
+                        urlText = ""
+                    } else {
+                        isURLFocused = false
+                    }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
@@ -292,7 +321,7 @@ struct GlassBottomDock: View {
             if let activeTab, activeTab.isLoading {
                 GeometryReader { geo in
                     Capsule()
-                        .fill(accentColor)
+                        .fill(GlassTheme.neonGradient)
                         .frame(width: geo.size.width * max(0.06, activeTab.estimatedProgress), height: 2.5)
                         .animation(.linear(duration: 0.15), value: activeTab.estimatedProgress)
                 }
@@ -316,12 +345,15 @@ struct GlassBottomDock: View {
                     } else if value.translation.height < -35 {
                         tabManager.triggerLightHaptic()
                         onToggleTabs()
+                    } else if value.translation.height > 35 {
+                        tabManager.triggerLightHaptic()
+                        onHideDock()
                     }
                 }
         )
     }
 
-    // MARK: - Cluster Buttons (Hitbox 46–52pt)
+    // MARK: - Cluster Buttons
 
     private func newTabMenuButton(size: CGFloat, isStandaloneCircle: Bool) -> some View {
         Menu {
@@ -348,12 +380,20 @@ struct GlassBottomDock: View {
                 Label("Mở hàng loạt (2–12 tab)...", systemImage: "square.stack.3d.up")
             }
         } label: {
-            Image(systemName: "plus")
-                .font(.system(size: isStandaloneCircle ? 22 : 20, weight: .semibold))
-                .foregroundColor(isStandaloneCircle ? accentColor : .primary)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .modifier(ConditionalCircleGlass(enabled: isStandaloneCircle, size: size))
+            Group {
+                if isStandaloneCircle {
+                    Image(systemName: "plus")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(GlassTheme.neonGradient)
+                } else {
+                    Image(systemName: "plus")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundColor(.primary)
+                }
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+            .modifier(ConditionalCircleGlass(enabled: isStandaloneCircle, size: size))
         } primaryAction: {
             tabManager.triggerLightHaptic()
             withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
@@ -373,11 +413,14 @@ struct GlassBottomDock: View {
             onShowToast(tabManager.layoutMode == .splitVertical ? "Đã chia đôi màn hình" : "Đã thoát chia màn hình")
         } label: {
             Image(systemName: "rectangle.split.2x1")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 15.5, weight: .semibold))
                 .foregroundColor(isSplitActive ? .white : .primary)
-                .frame(width: 38, height: 38)
-                .background(isSplitActive ? accentColor : Color.clear)
-                .clipShape(Circle())
+                .frame(width: 36, height: 36)
+                .background {
+                    if isSplitActive {
+                        Circle().fill(GlassTheme.neonGradient)
+                    }
+                }
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
@@ -405,6 +448,21 @@ struct GlassBottomDock: View {
         .accessibilityLabel("Quản lý tab")
     }
 
+    private func hideDockButton(size: CGFloat) -> some View {
+        Button {
+            tabManager.triggerLightHaptic()
+            onHideDock()
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(.primary)
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ẩn thanh điều hướng")
+    }
+
     private func menuButton(size: CGFloat) -> some View {
         Button {
             tabManager.triggerLightHaptic()
@@ -423,9 +481,9 @@ struct GlassBottomDock: View {
     private func dockIconButton(systemName: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 16.5, weight: .semibold))
                 .foregroundColor(disabled ? .primary.opacity(0.28) : .primary)
-                .frame(width: 44, height: 48)
+                .frame(width: 42, height: 46)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -456,16 +514,19 @@ private struct ConditionalCircleGlass: ViewModifier {
 
 private struct DockBackForwardPair: View {
     @ObservedObject var tab: WebViewInstance
+    let compact: Bool
 
     var body: some View {
+        let w: CGFloat = compact ? 38 : 44
+        let h: CGFloat = compact ? 44 : 48
         Group {
             Button {
                 tab.goBack()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: compact ? 15.5 : 17, weight: .semibold))
                     .foregroundColor(tab.canGoBack ? .primary : .primary.opacity(0.28))
-                    .frame(width: 44, height: 48)
+                    .frame(width: w, height: h)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -475,9 +536,9 @@ private struct DockBackForwardPair: View {
                 tab.goForward()
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: compact ? 15.5 : 17, weight: .semibold))
                     .foregroundColor(tab.canGoForward ? .primary : .primary.opacity(0.28))
-                    .frame(width: 44, height: 48)
+                    .frame(width: w, height: h)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

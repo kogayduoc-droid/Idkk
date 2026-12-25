@@ -3,17 +3,23 @@ import SwiftUI
 /// Chế độ Chia màn hình kéo giãn được (Splitter Bar chuẩn GlassWeb iOS 26) và Lưới 2×2 / 2×3.
 struct MultiGridView: View {
     @ObservedObject var tabManager: TabManager
+    var bottomReserveHeight: CGFloat = 124
     let onOpenSettings: (WebViewInstance) -> Void
     let onOpenBatchSheet: () -> Void
     let onOpenBookmarks: () -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var dragStartRatio: CGFloat?
 
     private let spacing: CGFloat = 8
 
     private var useVerticalSplit: Bool {
+        // Khi xoay ngang iPhone (verticalSizeClass == .compact), tự chia Trái/Phải cực thoáng
+        if verticalSizeClass == .compact {
+            return false
+        }
         if horizontalSizeClass == .compact {
             return true
         }
@@ -170,7 +176,7 @@ struct MultiGridView: View {
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
-            .padding(.bottom, horizontalSizeClass == .compact ? 116 : 86)
+            .padding(.bottom, max(8, bottomReserveHeight))
         }
     }
 
@@ -276,7 +282,7 @@ struct MultiGridView: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 8)
-        .padding(.bottom, horizontalSizeClass == .compact ? 116 : 86)
+        .padding(.bottom, max(8, bottomReserveHeight))
     }
 }
 
