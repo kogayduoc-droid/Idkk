@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-ipa:
     name: Build Unsigned IPA (arm64)
-    runs-on: macos-14
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
