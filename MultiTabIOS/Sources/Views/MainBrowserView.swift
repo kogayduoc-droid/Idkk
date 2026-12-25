@@ -29,13 +29,8 @@ struct MainBrowserView: View {
         let items: [Any]
     }
 
-    /// Đang nhập liệu trong ô input của trang web (không phải thanh URL) -> ẩn thanh điều hướng để không che trang web
-    private var isTypingInWebPage: Bool {
-        keyboard.isVisible && !isURLFocused && !showingFindBar && drawerPage == nil
-    }
-
     private var isDockVisible: Bool {
-        !tabManager.isFocusMode && !tabManager.isShowingGridOverlay && !isDockHidden && !isTypingInWebPage
+        !tabManager.isFocusMode && !tabManager.isShowingGridOverlay && !isDockHidden
     }
 
     private var isCompactLandscape: Bool {
@@ -52,227 +47,230 @@ struct MainBrowserView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                // Hình nền kính lỏng (Tím Cam Neon, Ảnh tĩnh, GIF hoặc Video lặp)
-                GlassWallpaperView(
-                    wallpaper: tabManager.preferences.wallpaper,
-                    isPrivateMode: tabManager.isPrivateModeActive,
-                    customMediaType: tabManager.preferences.useCustomPhotoWallpaper ? wallpaperStore.mediaType : .none,
-                    customImage: wallpaperStore.staticImage,
-                    customGIFData: wallpaperStore.gifData,
-                    customVideoURL: wallpaperStore.videoURL
-                )
+        ZStack {
+            // Lớp nền, WebView, Chia đôi, Pop-up & Bong bóng chat: giữ nguyên kích thước màn hình khi mở bàn phím
+            GeometryReader { geo in
+                ZStack {
+                    // Hình nền kính lỏng (Tím Cam Neon, Ảnh tĩnh, GIF hoặc Video lặp)
+                    GlassWallpaperView(
+                        wallpaper: tabManager.preferences.wallpaper,
+                        isPrivateMode: tabManager.isPrivateModeActive,
+                        customMediaType: tabManager.preferences.useCustomPhotoWallpaper ? wallpaperStore.mediaType : .none,
+                        customImage: wallpaperStore.staticImage,
+                        customGIFData: wallpaperStore.gifData,
+                        customVideoURL: wallpaperStore.videoURL
+                    )
 
-                // Khu vực nội dung chính tràn viền
-                VStack(spacing: 0) {
-                    if !tabManager.isFocusMode && tabManager.preferences.showTopTabStrip {
-                        TabStripView(
-                            tabManager: tabManager,
-                            onOpenSettings: { tab in settingsTargetTab = tab },
-                            onOpenBatchSheet: { showingBatchSheet = true }
-                        )
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                    }
-
-                    Group {
-                        if tabManager.layoutMode == .single {
-                            SingleTabWebStack(
+                    // Khu vực nội dung chính tràn viền
+                    VStack(spacing: 0) {
+                        if !tabManager.isFocusMode && tabManager.preferences.showTopTabStrip {
+                            TabStripView(
                                 tabManager: tabManager,
-                                bottomInset: dockReserveHeight,
-                                onOpenBatchSheet: { showingBatchSheet = true },
-                                onOpenBookmarks: {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                        drawerPage = .bookmarks
-                                    }
-                                }
-                            )
-                            .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                        } else {
-                            MultiGridView(
-                                tabManager: tabManager,
-                                bottomReserveHeight: dockReserveHeight,
                                 onOpenSettings: { tab in settingsTargetTab = tab },
-                                onOpenBatchSheet: { showingBatchSheet = true },
-                                onOpenBookmarks: {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                        drawerPage = .bookmarks
-                                    }
-                                }
+                                onOpenBatchSheet: { showingBatchSheet = true }
                             )
-                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                            .transition(.move(edge: .top).combined(with: .opacity))
                         }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(.spring(response: 0.36, dampingFraction: 0.86), value: tabManager.layoutMode)
-                }
 
-                // Lớp cửa sổ Pop-up nổi (traffic lights + thanh tìm kiếm riêng + kéo mượt không giật + resize)
-                if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
-                    FloatingTabPiPView(
-                        tabManager: tabManager,
-                        tab: floatTab,
-                        containerSize: geo.size,
-                        onOpenSettings: { tab in settingsTargetTab = tab },
-                        onOpenBatchSheet: { showingBatchSheet = true },
-                        onOpenBookmarks: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                                drawerPage = .bookmarks
+                        Group {
+                            if tabManager.layoutMode == .single {
+                                SingleTabWebStack(
+                                    tabManager: tabManager,
+                                    bottomInset: dockReserveHeight,
+                                    onOpenBatchSheet: { showingBatchSheet = true },
+                                    onOpenBookmarks: {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                            drawerPage = .bookmarks
+                                        }
+                                    }
+                                )
+                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                            } else {
+                                MultiGridView(
+                                    tabManager: tabManager,
+                                    bottomReserveHeight: dockReserveHeight,
+                                    onOpenSettings: { tab in settingsTargetTab = tab },
+                                    onOpenBatchSheet: { showingBatchSheet = true },
+                                    onOpenBookmarks: {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                            drawerPage = .bookmarks
+                                        }
+                                    }
+                                )
+                                .transition(.opacity.combined(with: .scale(scale: 0.97)))
                             }
                         }
-                    )
-                    .id(floatTab.id)
-                    .transition(.scale(scale: 0.88).combined(with: .opacity))
-                    .zIndex(30)
-                }
-
-                // Lớp gradient đen mềm ở đáy tách biệt rõ ràng cụm thanh công cụ khỏi nền/trang web
-                if isDockVisible {
-                    VStack(spacing: 0) {
-                        Spacer()
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.0),
-                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.16), location: 0.45),
-                                .init(color: Color.black.opacity(colorScheme == .dark ? 0.74 : 0.44), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: (isCompactLandscape || horizontalSizeClass == .regular) ? 104 : 172)
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-                    .zIndex(35)
-                }
-
-                // Chạm bất kỳ đâu bên ngoài khi đang nhập thanh tìm kiếm để hạ bàn phím ngay lập tức
-                if isURLFocused {
-                    Color.black.opacity(0.001)
-                        .ignoresSafeArea()
-                        .onTapGesture {
-                            isURLFocused = false
-                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        }
-                        .zIndex(38)
-                }
-
-                // Khối đáy: Toast + Find Bar + Thanh điều hướng nổi
-                // Chỉ nâng theo bàn phím khi người dùng đang gõ thanh URL hoặc Tìm trong trang!
-                VStack(spacing: 8) {
-                    Spacer()
-
-                    if let toastMessage {
-                        Text(toastMessage)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(.primary)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 10)
-                            .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: tabManager.layoutMode)
                     }
 
-                    if showingFindBar, let activeTab = tabManager.activeTab {
-                        FindOnPageBar(tab: activeTab, isPresented: $showingFindBar)
-                            .padding(.horizontal, 12)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
-                    if isDockVisible {
-                        GlassBottomDock(
+                    // Lớp cửa sổ Pop-up nổi (traffic lights + thanh tìm kiếm riêng + kéo mượt không giật + resize)
+                    if let floatTab = tabManager.floatingTab, !tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
+                        FloatingTabPiPView(
                             tabManager: tabManager,
-                            activeTab: tabManager.activeTab,
-                            isURLFocusedBinding: $isURLFocused,
-                            onToggleTabs: {
-                                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-                                    drawerPage = nil
-                                    tabManager.captureActiveThumbnails()
-                                    tabManager.isShowingGridOverlay.toggle()
+                            tab: floatTab,
+                            containerSize: geo.size,
+                            onOpenSettings: { tab in settingsTargetTab = tab },
+                            onOpenBatchSheet: { showingBatchSheet = true },
+                            onOpenBookmarks: {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                    drawerPage = .bookmarks
                                 }
-                            },
-                            onToggleMenu: {
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                                    drawerPage = (drawerPage == nil) ? .menu : nil
-                                }
-                            },
-                            onHideDock: {
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                                    isDockHidden = true
-                                }
-                            },
-                            onOpenWebsiteSettings: {
-                                settingsTargetTab = tabManager.activeTab
-                            },
-                            onOpenBatchSheet: {
-                                showingBatchSheet = true
-                            },
-                            onShowToast: showToast
+                            }
                         )
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .id(floatTab.id)
+                        .transition(.scale(scale: 0.88).combined(with: .opacity))
+                        .zIndex(30)
+                    }
+
+                    // Lớp gradient đen mềm ở đáy tách biệt rõ ràng cụm thanh công cụ khỏi nền/trang web
+                    if isDockVisible && !keyboard.isVisible {
+                        VStack(spacing: 0) {
+                            Spacer()
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.0),
+                                    .init(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.16), location: 0.45),
+                                    .init(color: Color.black.opacity(colorScheme == .dark ? 0.74 : 0.44), location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: (isCompactLandscape || horizontalSizeClass == .regular) ? 104 : 172)
+                        }
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        .zIndex(35)
+                    }
+
+                    // Bong bóng chat nổi kiểu Messenger khi thu gọn cửa sổ Pop-up (tự hút vào mép trái/phải)
+                    if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
+                        MessengerChatBubbleView(
+                            tab: floatTab,
+                            containerSize: geo.size,
+                            onRestore: {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                                    tabManager.isFloatingMinimized = false
+                                }
+                            },
+                            onClose: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                    tabManager.closeFloatingTab()
+                                }
+                            }
+                        )
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        .zIndex(42)
                     }
                 }
-                .padding(.bottom, (isURLFocused || showingFindBar) ? max(0, keyboard.height - geo.safeAreaInsets.bottom) : 0)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isDockVisible)
-                .zIndex(40)
+            }
+            .ignoresSafeArea(.keyboard)
 
-                // Bong bóng chat nổi kiểu Messenger khi thu gọn cửa sổ Pop-up (tự hút vào mép trái/phải)
-                if let floatTab = tabManager.floatingTab, tabManager.isFloatingMinimized, !tabManager.isShowingGridOverlay {
-                    MessengerChatBubbleView(
-                        tab: floatTab,
-                        containerSize: geo.size,
-                        onRestore: {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
-                                tabManager.isFloatingMinimized = false
+            // Chạm bất kỳ đâu bên ngoài khi đang nhập thanh tìm kiếm để hạ bàn phím ngay lập tức
+            if isURLFocused {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        isURLFocused = false
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .zIndex(38)
+            }
+
+            // Khối đáy: Toast + Find Bar + Thanh điều hướng nổi
+            // Không chặn keyboard safe area -> SwiftUI tự đẩy thanh điều hướng mượt lên ngay trên bàn phím!
+            VStack(spacing: 8) {
+                Spacer()
+
+                if let toastMessage {
+                    Text(toastMessage)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+
+                if showingFindBar, let activeTab = tabManager.activeTab {
+                    FindOnPageBar(tab: activeTab, isPresented: $showingFindBar)
+                        .padding(.horizontal, 12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+
+                if isDockVisible {
+                    GlassBottomDock(
+                        tabManager: tabManager,
+                        activeTab: tabManager.activeTab,
+                        isURLFocusedBinding: $isURLFocused,
+                        onToggleTabs: {
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                                drawerPage = nil
+                                tabManager.captureActiveThumbnails()
+                                tabManager.isShowingGridOverlay.toggle()
                             }
                         },
-                        onClose: {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                                tabManager.closeFloatingTab()
+                        onToggleMenu: {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                                drawerPage = (drawerPage == nil) ? .menu : nil
                             }
-                        }
+                        },
+                        onHideDock: {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                                isDockHidden = true
+                            }
+                        },
+                        onOpenWebsiteSettings: {
+                            settingsTargetTab = tabManager.activeTab
+                        },
+                        onOpenBatchSheet: {
+                            showingBatchSheet = true
+                        },
+                        onShowToast: showToast
                     )
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    .zIndex(42)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+            }
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isDockVisible)
+            .zIndex(40)
 
-                // Nút kính lỏng nhỏ gọn ở góc phải dưới để hiện lại Thanh điều hướng (hoặc thoát Tràn viền)
-                if (isDockHidden || tabManager.isFocusMode) && !tabManager.isShowingGridOverlay && !isTypingInWebPage {
-                    VStack {
+            // Nút kính lỏng nhỏ gọn ở góc phải dưới để hiện lại Thanh điều hướng (hoặc thoát Tràn viền)
+            if (isDockHidden || tabManager.isFocusMode) && !tabManager.isShowingGridOverlay && !keyboard.isVisible {
+                VStack {
+                    Spacer()
+                    HStack {
                         Spacer()
-                        HStack {
-                            Spacer()
-                            Button {
-                                tabManager.triggerLightHaptic()
-                                withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-                                    isDockHidden = false
-                                    tabManager.isFocusMode = false
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "chevron.up")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(GlassTheme.neonGradient)
-                                    Text("\(tabManager.tabs.count)")
-                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                        .foregroundColor(.primary)
-                                }
-                                .padding(.horizontal, 14)
-                                .frame(height: 40)
-                                .contentShape(Capsule())
-                                .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
+                        Button {
+                            tabManager.triggerLightHaptic()
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                isDockHidden = false
+                                tabManager.isFocusMode = false
                             }
-                            .buttonStyle(.plain)
-                            .padding(.trailing, 14)
-                            .padding(.bottom, 12)
-                            .accessibilityLabel("Hiện thanh điều hướng")
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chevron.up")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(GlassTheme.neonGradient)
+                                Text("\(tabManager.tabs.count)")
+                                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(.primary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(height: 40)
+                            .contentShape(Capsule())
+                            .liquidGlass(tier: .strong, cornerRadius: 20, shadowRadius: 12)
                         }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 14)
+                        .padding(.bottom, 12)
+                        .accessibilityLabel("Hiện thanh điều hướng")
                     }
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
-                    .transition(.scale(scale: 0.85).combined(with: .opacity))
-                    .zIndex(45)
                 }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .zIndex(45)
+            }
 
                 // Lớp phủ Quản lý Tab
                 if tabManager.isShowingGridOverlay {
@@ -341,8 +339,7 @@ struct MainBrowserView: View {
                     onOpenFullSettings: { showingAppSettings = true },
                     onShowToast: showToast
                 )
-                .zIndex(60)
-            }
+            .zIndex(60)
         }
         .sheet(isPresented: $showingBatchSheet) {
             BatchOpenSheet(tabManager: tabManager)

@@ -87,6 +87,7 @@ final class WebViewInstance: NSObject, ObservableObject, Identifiable {
 
         applyUserAgent(reload: false)
         applyZoomScale()
+        applyWebDarkMode()
         setupObservers()
         bindContentBlocker()
         configureAutoRefreshTimer()
@@ -486,30 +487,91 @@ final class WebViewInstance: NSObject, ObservableObject, Identifiable {
     }
 
     private func applyWebDarkMode() {
-        let globalDark = preferencesProvider?().forceWebDarkModeGlobal ?? false
+        let prefs = preferencesProvider?()
+        let globalDark = prefs?.forceWebDarkModeGlobal ?? false
         let shouldDark = config.forceDarkMode || globalDark
-        let js: String
+
+        // Đồng bộ giao diện gốc (prefers-color-scheme) của WKWebView để trang hỗ trợ Dark Mode tự chuyển chuẩn
+        if shouldDark || config.isolationMode == .privateBrowsing {
+            webView.overrideUserInterfaceStyle = .dark
+        } else {
+            switch prefs?.appearance ?? .dark {
+            case .dark:
+                webView.overrideUserInterfaceStyle = .dark
+            case .light:
+                webView.overrideUserInterfaceStyle = .light
+            case .system:
+                webView.overrideUserInterfaceStyle = .unspecified
+            }
+        }
+
+        guard !config.isStartPage else { return }
+
         if shouldDark {
-            js = """
+            let smartDarkJS = """
             (function() {
-                var style = document.getElementById('__multitab_dark_mode');
-                if (!style) {
-                    style = document.createElement('style');
-                    style.id = '__multitab_dark_mode';
-                    (document.head || document.documentElement).appendChild(style);
+                var existing = document.getElementById('__multitab_dark_mode');
+                if (existing) existing.remove();
+
+                function parseRGB(colorStr) {
+                    if (!colorStr) return null;
+                    var m = colorStr.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+                    if (!m) return null;
+                    var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                    if (a < 0.15) return null;
+                    return { r: parseInt(m[1], 10), g: parseInt(m[2], 10), b: parseInt(m[3], 10) };
                 }
-                style.textContent = 'html { filter: invert(0.92) hue-rotate(180deg) !important; background: #111 !important; } img, video, picture, canvas, svg, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }';
+
+                function isDarkRGB(rgb) {
+                    if (!rgb) return false;
+                    var lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+                    return lum < 135;
+                }
+
+                var rootStyle = document.documentElement ? getComputedStyle(document.documentElement) : null;
+                var bodyStyle = document.body ? getComputedStyle(document.body) : null;
+                var bodyRGB = parseRGB(bodyStyle ? bodyStyle.backgroundColor : null);
+                var rootRGB = parseRGB(rootStyle ? rootStyle.backgroundColor : null);
+                var effectiveRGB = bodyRGB || rootRGB;
+
+                // Nếu trang web đã tự hiển thị nền tối (như Google, YouTube, GitHub Dark Mode) -> KHÔNG đảo màu!
+                if (isDarkRGB(effectiveRGB)) {
+                    return;
+                }
+
+                var metaCS = document.querySelector('meta[name="color-scheme"]');
+                var metaContent = metaCS ? (metaCS.getAttribute('content') || '').toLowerCase() : '';
+                var computedCS = rootStyle ? (rootStyle.colorScheme || '').toLowerCase() : '';
+                if (!effectiveRGB && (metaContent.indexOf('dark') !== -1 || computedCS.indexOf('dark') !== -1)) {
+                    return;
+                }
+
+                var style = document.createElement('style');
+                style.id = '__multitab_dark_mode';
+                style.textContent = [
+                    'html { filter: invert(0.92) hue-rotate(180deg) !important; background-color: #111111 !important; color-scheme: dark !important; }',
+                    'img, video, picture, canvas, iframe, embed, object, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }',
+                    'picture img, video video, img img { filter: none !important; }'
+                ].join('\\n');
+                (document.head || document.documentElement).appendChild(style);
             })();
             """
+            // Đợi 1 nhịp nhỏ để @media (prefers-color-scheme: dark) kịp áp dụng rồi mới đo độ sáng nền
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let self else { return }
+                let stillDark = self.config.forceDarkMode || (self.preferencesProvider?().forceWebDarkModeGlobal ?? false)
+                guard stillDark else { return }
+                self.webView.evaluateJavaScript(smartDarkJS, completionHandler: nil)
+            }
         } else {
-            js = """
+            let removeJS = """
             (function() {
                 var style = document.getElementById('__multitab_dark_mode');
                 if (style) style.remove();
             })();
             """
+            webView.evaluateJavaScript(removeJS, completionHandler: nil)
         }
-        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
     private func applyBackgroundAudioHelper() {

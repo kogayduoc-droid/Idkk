@@ -37,7 +37,14 @@ struct TabSettingsSheet: View {
                             isOn: tab.config.forceDarkMode || tabManager.preferences.forceWebDarkModeGlobal,
                             activeColor: .indigo
                         ) {
-                            tab.toggleForceDarkMode()
+                            if tabManager.preferences.forceWebDarkModeGlobal && !tab.config.forceDarkMode {
+                                tabManager.preferences.forceWebDarkModeGlobal = false
+                            } else if tabManager.preferences.forceWebDarkModeGlobal && tab.config.forceDarkMode {
+                                tabManager.preferences.forceWebDarkModeGlobal = false
+                                tab.toggleForceDarkMode()
+                            } else {
+                                tab.toggleForceDarkMode()
+                            }
                         }
 
                         QuickToggleTile(

@@ -117,7 +117,14 @@ struct GlassBottomDock: View {
         .padding(.bottom, verticalSizeClass == .compact ? 6 : 10)
         .onAppear { syncURLDisplay() }
         .onChange(of: isURLFocused) { focused in
-            isURLFocusedBinding = focused
+            if isURLFocusedBinding != focused {
+                isURLFocusedBinding = focused
+            }
+        }
+        .onChange(of: isURLFocusedBinding) { externalFocused in
+            if isURLFocused != externalFocused {
+                isURLFocused = externalFocused
+            }
         }
         .onChange(of: activeTab?.id) { _ in
             isURLFocused = false
