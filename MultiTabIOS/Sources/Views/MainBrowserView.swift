@@ -7,6 +7,7 @@ import SwiftUI
 struct MainBrowserView: View {
     @ObservedObject var tabManager: TabManager
     @StateObject private var wallpaperStore = CustomWallpaperStore.shared
+    @StateObject private var downloadManager = DownloadManager.shared
     @StateObject private var keyboard = KeyboardObserver()
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -179,7 +180,7 @@ struct MainBrowserView: View {
             }
 
             // Khối đáy: Toast + Find Bar + Thanh điều hướng nổi
-            // Không chặn keyboard safe area -> SwiftUI tự đẩy thanh điều hướng mượt lên ngay trên bàn phím!
+            // Đẩy chính xác bằng keyboard.effectiveHeight (tính theo UIWindow, không bị lệch bởi GeometryReader)
             VStack(spacing: 8) {
                 Spacer()
 
@@ -232,6 +233,9 @@ struct MainBrowserView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .padding(.bottom, keyboard.effectiveHeight)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .animation(.easeOut(duration: max(0.18, keyboard.animationDuration)), value: keyboard.effectiveHeight)
             .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isDockVisible)
             .zIndex(40)
 
@@ -272,74 +276,90 @@ struct MainBrowserView: View {
                 .zIndex(45)
             }
 
-                // Lớp phủ Quản lý Tab
-                if tabManager.isShowingGridOverlay {
-                    InlineTabGridView(
-                        tabManager: tabManager,
-                        onOpenSettings: { tab in
-                            tabManager.isShowingGridOverlay = false
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                settingsTargetTab = tab
-                            }
-                        },
-                        onOpenBatchSheet: {
-                            tabManager.isShowingGridOverlay = false
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                                showingBatchSheet = true
-                            }
-                        },
-                        onDismiss: {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                                tabManager.isShowingGridOverlay = false
-                            }
-                        }
-                    )
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    .zIndex(65)
-                }
-
-                // Ngăn kéo Menu nhanh / Hình nền / Dấu trang / Lịch sử
-                GlassQuickDrawer(
+            // Lớp phủ Quản lý Tab
+            if tabManager.isShowingGridOverlay {
+                InlineTabGridView(
                     tabManager: tabManager,
-                    wallpaperStore: wallpaperStore,
-                    currentPage: $drawerPage,
-                    onOpenBatchSheet: { showingBatchSheet = true },
-                    onOpenWebsiteSettings: { settingsTargetTab = tabManager.activeTab },
-                    onOpenReaderMode: {
-                        if let activeTab = tabManager.activeTab {
-                            openReaderMode(for: activeTab)
+                    onOpenSettings: { tab in
+                        tabManager.isShowingGridOverlay = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                            settingsTargetTab = tab
                         }
                     },
-                    onOpenFindOnPage: {
-                        if let activeTab = tabManager.activeTab, !activeTab.config.isStartPage {
-                            showingFindBar = true
-                        } else {
-                            showToast("Mở một trang web để tìm kiếm nội dung")
+                    onOpenBatchSheet: {
+                        tabManager.isShowingGridOverlay = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                            showingBatchSheet = true
                         }
                     },
-                    onExportPDF: {
-                        if let activeTab = tabManager.activeTab {
-                            exportPDF(for: activeTab)
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            tabManager.isShowingGridOverlay = false
                         }
-                    },
-                    onShareCurrentURL: {
-                        if let activeTab = tabManager.activeTab,
-                           !activeTab.config.isStartPage,
-                           let url = activeTab.currentURL ?? URL(string: activeTab.config.urlString) {
-                            sharePayload = SharePayload(items: [url])
-                        } else {
-                            showToast("Mở một trang web để chia sẻ liên kết")
-                        }
-                    },
-                    onHideDock: {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                            isDockHidden = true
-                        }
-                    },
-                    onOpenFullSettings: { showingAppSettings = true },
-                    onShowToast: showToast
+                    }
                 )
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                .zIndex(65)
+            }
+
+            // Ngăn kéo Menu nhanh / Hình nền / Dấu trang / Lịch sử / Tệp tải xuống
+            GlassQuickDrawer(
+                tabManager: tabManager,
+                wallpaperStore: wallpaperStore,
+                downloadManager: downloadManager,
+                currentPage: $drawerPage,
+                keyboardBottomOffset: keyboard.effectiveHeight,
+                onOpenBatchSheet: { showingBatchSheet = true },
+                onOpenWebsiteSettings: { settingsTargetTab = tabManager.activeTab },
+                onOpenReaderMode: {
+                    if let activeTab = tabManager.activeTab {
+                        openReaderMode(for: activeTab)
+                    }
+                },
+                onOpenFindOnPage: {
+                    if let activeTab = tabManager.activeTab, !activeTab.config.isStartPage {
+                        showingFindBar = true
+                    } else {
+                        showToast("Mở một trang web để tìm kiếm nội dung")
+                    }
+                },
+                onExportPDF: {
+                    if let activeTab = tabManager.activeTab {
+                        exportPDF(for: activeTab)
+                    }
+                },
+                onShareCurrentURL: {
+                    if let activeTab = tabManager.activeTab,
+                       !activeTab.config.isStartPage,
+                       let url = activeTab.currentURL ?? URL(string: activeTab.config.urlString) {
+                        sharePayload = SharePayload(items: [url])
+                    } else {
+                        showToast("Mở một trang web để chia sẻ liên kết")
+                    }
+                },
+                onShareFileURL: { fileURL in
+                    sharePayload = SharePayload(items: [fileURL])
+                },
+                onHideDock: {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        isDockHidden = true
+                    }
+                },
+                onOpenFullSettings: { showingAppSettings = true },
+                onShowToast: showToast
+            )
             .zIndex(60)
+        }
+        .onChange(of: downloadManager.latestToast) { msg in
+            if let msg {
+                showToast(msg)
+            }
+        }
+        .onChange(of: downloadManager.latestCompletedFileURL) { url in
+            if let url {
+                sharePayload = SharePayload(items: [url])
+                downloadManager.latestCompletedFileURL = nil
+            }
         }
         .sheet(isPresented: $showingBatchSheet) {
             BatchOpenSheet(tabManager: tabManager)

@@ -6,6 +6,7 @@ enum GlassDrawerPage: String, Equatable {
     case settings
     case bookmarks
     case history
+    case downloads
 
     var title: String {
         switch self {
@@ -13,20 +14,23 @@ enum GlassDrawerPage: String, Equatable {
         case .settings: return "Cài đặt"
         case .bookmarks: return "Dấu trang"
         case .history: return "Lịch sử duyệt web"
+        case .downloads: return "Tệp tải xuống"
         }
     }
 }
 
 /// Ngăn kéo kính lỏng chuẩn GlassWeb iOS 26:
 /// - Chọn Ảnh tĩnh, Ảnh động GIF hoặc Video lặp làm hình nền từ Thư viện Ảnh
+/// - Quản lý Tệp tải xuống thực tế (lưu trong Documents/Downloads + mở/lưu vào Tệp)
 /// - Kiểm tra cập nhật trực tiếp từ GitHub Releases
-/// - Tuỳ chọn Màn hình chính (Đồng hồ, Tác vụ nhanh, Yêu thích, Gần đây)
 /// - Các câu thông báo trống hiển thị gọn trực tiếp không đóng hộp bo góc thừa.
 struct GlassQuickDrawer: View {
     @ObservedObject var tabManager: TabManager
     @ObservedObject var wallpaperStore: CustomWallpaperStore
+    @ObservedObject var downloadManager: DownloadManager
     @StateObject private var updater = GitHubUpdateChecker.shared
     @Binding var currentPage: GlassDrawerPage?
+    var keyboardBottomOffset: CGFloat = 0
 
     let onOpenBatchSheet: () -> Void
     let onOpenWebsiteSettings: () -> Void
@@ -34,6 +38,7 @@ struct GlassQuickDrawer: View {
     let onOpenFindOnPage: () -> Void
     let onExportPDF: () -> Void
     let onShareCurrentURL: () -> Void
+    let onShareFileURL: (URL) -> Void
     let onHideDock: () -> Void
     let onOpenFullSettings: () -> Void
     let onShowToast: (String) -> Void
@@ -111,6 +116,8 @@ struct GlassQuickDrawer: View {
                                 bookmarksContent
                             case .history:
                                 historyContent
+                            case .downloads:
+                                downloadsContent
                             }
                         }
                         .padding(16)
@@ -124,8 +131,9 @@ struct GlassQuickDrawer: View {
                 }
                 .liquidGlass(tier: .strong, cornerRadius: 28, shadowRadius: 24)
                 .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+                .padding(.bottom, 10 + keyboardBottomOffset)
                 .frame(maxWidth: 460)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             .onChange(of: selectedPhotoItem) { newItem in
@@ -247,6 +255,16 @@ struct GlassQuickDrawer: View {
             }
 
             VStack(spacing: 0) {
+                DrawerListRow(
+                    title: "Tệp tải xuống",
+                    trailing: downloadManager.activeDownloadCount > 0
+                        ? "Đang tải (\(downloadManager.activeDownloadCount))"
+                        : "\(downloadManager.items.count)"
+                ) {
+                    downloadManager.reloadExistingFilesFromDisk()
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) { currentPage = .downloads }
+                }
+                Divider().padding(.leading, 16)
                 DrawerListRow(title: "Dấu trang", trailing: "\(tabManager.bookmarks.count)") {
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) { currentPage = .bookmarks }
                 }
@@ -355,7 +373,10 @@ struct GlassQuickDrawer: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(isSelected ? accentColor : Color.white.opacity(0.42), lineWidth: isSelected ? 2.5 : 1)
+                                .stroke(
+                                    GlassTheme.purpleBorder(for: colorScheme, active: isSelected),
+                                    lineWidth: isSelected ? 2.5 : 1
+                                )
                         )
                     }
                     .buttonStyle(.plain)
@@ -429,16 +450,21 @@ struct GlassQuickDrawer: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Có bản mới \(info.tagName) trên GitHub!")
                             .font(.system(size: 12.5, weight: .bold))
-                            .foregroundColor(.orange)
+                            .foregroundColor(GlassTheme.neonPurple)
                         HStack(spacing: 8) {
                             if let ipaURL = info.ipaDownloadURL {
-                                Button("Tải .ipa") { openURL(ipaURL) }
-                                    .font(.system(size: 12.5, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 14)
-                                    .frame(height: 34)
-                                    .background(accentColor)
-                                    .clipShape(Capsule())
+                                Button("Tải .ipa") {
+                                    downloadManager.startDirectDownload(from: ipaURL)
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                        currentPage = .downloads
+                                    }
+                                }
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14)
+                                .frame(height: 34)
+                                .background(accentColor)
+                                .clipShape(Capsule())
                             }
                             Button("Xem Release") { openURL(info.releasePageURL) }
                                 .font(.system(size: 12.5, weight: .semibold))
@@ -454,7 +480,7 @@ struct GlassQuickDrawer: View {
                 case .failed(let msg):
                     Text(msg)
                         .font(.system(size: 12))
-                        .foregroundColor(.orange)
+                        .foregroundColor(.secondary)
                         .padding(.horizontal, 14)
                         .padding(.bottom, 10)
                 }
@@ -626,6 +652,110 @@ struct GlassQuickDrawer: View {
         }
     }
 
+    // MARK: - Tệp tải xuống
+
+    private var downloadsContent: some View {
+        VStack(spacing: 12) {
+            if downloadManager.items.isEmpty {
+                Text("Chưa có tệp tải xuống nào.")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 20)
+            } else {
+                Button {
+                    downloadManager.clearAllDownloads()
+                    onShowToast("Đã xóa toàn bộ tệp tải xuống")
+                } label: {
+                    Text("Xóa toàn bộ tệp tải xuống")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color(hex: "#E11D48")!)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color(hex: "#F43F5E")!.opacity(0.14))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(downloadManager.items.enumerated()), id: \.element.id) { idx, item in
+                        HStack(spacing: 10) {
+                            Button {
+                                if let url = item.localURL, item.state == .completed {
+                                    currentPage = nil
+                                    onShareFileURL(url)
+                                }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.filename)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundColor(.primary)
+                                        .lineLimit(1)
+
+                                    switch item.state {
+                                    case .downloading:
+                                        ProgressView(value: max(0.04, item.progress))
+                                            .tint(accentColor)
+                                        Text(item.formattedSize)
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(.secondary)
+                                    case .completed:
+                                        Text("\(item.formattedSize) · Chạm để mở / lưu vào Tệp")
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                    case .failed(let msg):
+                                        Text("Lỗi: \(msg)")
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(GlassTheme.trafficRed)
+                                            .lineLimit(2)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if let url = item.localURL, item.state == .completed {
+                                Button {
+                                    currentPage = nil
+                                    onShareFileURL(url)
+                                } label: {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundColor(accentColor)
+                                        .frame(width: 36, height: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            Button {
+                                withAnimation {
+                                    downloadManager.deleteItem(item.id)
+                                }
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(Color(hex: "#E11D48")!)
+                                    .frame(width: 36, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.leading, 14)
+                        .padding(.trailing, 4)
+                        .padding(.vertical, 4)
+
+                        if idx < downloadManager.items.count - 1 {
+                            Divider().padding(.leading, 14)
+                        }
+                    }
+                }
+                .liquidGlass(tier: .surface, cornerRadius: 20, shadowRadius: 6)
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     private func themeTogglePill(title: String, icon: String, target: AppAppearance) -> some View {
@@ -653,7 +783,7 @@ struct GlassQuickDrawer: View {
             .clipShape(Capsule())
             .overlay {
                 if !isSelected {
-                    Capsule().stroke(Color.primary.opacity(0.14), lineWidth: 1)
+                    Capsule().stroke(GlassTheme.purpleBorder(for: colorScheme, active: false), lineWidth: 1)
                 }
             }
             .contentShape(Capsule())

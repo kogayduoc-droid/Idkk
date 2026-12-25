@@ -311,7 +311,7 @@ private struct TabThumbnailCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(isActive ? Color.accentColor : Color(.separator).opacity(0.5), lineWidth: isActive ? 2.2 : 0.8)
+                .stroke(isActive ? GlassTheme.neonPurple : GlassTheme.neonPurple.opacity(0.28), lineWidth: isActive ? 2.2 : 1)
         )
         .shadow(color: Color.black.opacity(0.06), radius: 4, y: 2)
         .contentShape(Rectangle())

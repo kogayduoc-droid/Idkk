@@ -491,7 +491,7 @@ final class WebViewInstance: NSObject, ObservableObject, Identifiable {
         let globalDark = prefs?.forceWebDarkModeGlobal ?? false
         let shouldDark = config.forceDarkMode || globalDark
 
-        // Đồng bộ giao diện gốc (prefers-color-scheme) của WKWebView để trang hỗ trợ Dark Mode tự chuyển chuẩn
+        // Đồng bộ giao diện gốc (prefers-color-scheme) của WKWebView
         if shouldDark || config.isolationMode == .privateBrowsing {
             webView.overrideUserInterfaceStyle = .dark
         } else {
@@ -513,37 +513,57 @@ final class WebViewInstance: NSObject, ObservableObject, Identifiable {
                 var existing = document.getElementById('__multitab_dark_mode');
                 if (existing) existing.remove();
 
-                function parseRGB(colorStr) {
-                    if (!colorStr) return null;
-                    var m = colorStr.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+                function parseColor(str) {
+                    if (!str || str === 'transparent') return null;
+                    var srgb = str.match(/color\\(srgb\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)(?:\\s*\\/\\s*([\\d.]+))?\\)/i);
+                    if (srgb) {
+                        var a0 = srgb[4] !== undefined ? parseFloat(srgb[4]) : 1;
+                        if (a0 < 0.15) return null;
+                        return { r: parseFloat(srgb[1]) * 255, g: parseFloat(srgb[2]) * 255, b: parseFloat(srgb[3]) * 255 };
+                    }
+                    var m = str.match(/rgba?\\(\\s*([\\d.]+)[,\\s]+([\\d.]+)[,\\s]+([\\d.]+)(?:\\s*[,\\/]\\s*([\\d.]+))?\\s*\\)/i);
                     if (!m) return null;
                     var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
                     if (a < 0.15) return null;
-                    return { r: parseInt(m[1], 10), g: parseInt(m[2], 10), b: parseInt(m[3], 10) };
+                    return { r: parseFloat(m[1]), g: parseFloat(m[2]), b: parseFloat(m[3]) };
                 }
 
-                function isDarkRGB(rgb) {
-                    if (!rgb) return false;
-                    var lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
-                    return lum < 135;
+                function lum(c) {
+                    return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
                 }
 
                 var rootStyle = document.documentElement ? getComputedStyle(document.documentElement) : null;
                 var bodyStyle = document.body ? getComputedStyle(document.body) : null;
-                var bodyRGB = parseRGB(bodyStyle ? bodyStyle.backgroundColor : null);
-                var rootRGB = parseRGB(rootStyle ? rootStyle.backgroundColor : null);
-                var effectiveRGB = bodyRGB || rootRGB;
 
-                // Nếu trang web đã tự hiển thị nền tối (như Google, YouTube, GitHub Dark Mode) -> KHÔNG đảo màu!
-                if (isDarkRGB(effectiveRGB)) {
+                // 1) Kiểm tra màu chữ: trang đã ở Dark Mode gốc luôn có chữ sáng (lum > 145)
+                var textRGB = parseColor(bodyStyle ? bodyStyle.color : null) || parseColor(rootStyle ? rootStyle.color : null);
+                if (textRGB && lum(textRGB) > 145) {
                     return;
                 }
 
+                // 2) Kiểm tra màu nền của body, html hoặc container chính (Google, YouTube, GitHub...)
+                var candidates = [document.body, document.documentElement];
+                var mainEl = document.querySelector('main, #main, #cnt, #app, #root, [role="main"]');
+                if (mainEl) candidates.unshift(mainEl);
+
+                for (var i = 0; i < candidates.length; i++) {
+                    var el = candidates[i];
+                    if (!el) continue;
+                    var bg = parseColor(getComputedStyle(el).backgroundColor);
+                    if (bg) {
+                        if (lum(bg) < 135) {
+                            return;
+                        }
+                        break;
+                    }
+                }
+
+                // 3) Kiểm tra khai báo color-scheme: dark
                 var metaCS = document.querySelector('meta[name="color-scheme"]');
                 var metaContent = metaCS ? (metaCS.getAttribute('content') || '').toLowerCase() : '';
                 var computedCS = rootStyle ? (rootStyle.colorScheme || '').toLowerCase() : '';
-                if (!effectiveRGB && (metaContent.indexOf('dark') !== -1 || computedCS.indexOf('dark') !== -1)) {
-                    return;
+                if (metaContent.indexOf('dark') !== -1 || computedCS.indexOf('dark') !== -1) {
+                    if (!textRGB || lum(textRGB) > 125) return;
                 }
 
                 var style = document.createElement('style');
@@ -556,8 +576,7 @@ final class WebViewInstance: NSObject, ObservableObject, Identifiable {
                 (document.head || document.documentElement).appendChild(style);
             })();
             """
-            // Đợi 1 nhịp nhỏ để @media (prefers-color-scheme: dark) kịp áp dụng rồi mới đo độ sáng nền
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
                 guard let self else { return }
                 let stillDark = self.config.forceDarkMode || (self.preferencesProvider?().forceWebDarkModeGlobal ?? false)
                 guard stillDark else { return }
@@ -807,7 +826,48 @@ extension WebViewInstance: WKNavigationDelegate {
             }
         }
 
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download, preferences)
+            return
+        }
+
         decisionHandler(.allow, preferences)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) {
+        if !navigationResponse.canShowMIMEType {
+            decisionHandler(.download)
+            return
+        }
+
+        if let httpResponse = navigationResponse.response as? HTTPURLResponse {
+            let disposition = (httpResponse.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased()
+            if disposition.contains("attachment") {
+                decisionHandler(.download)
+                return
+            }
+        }
+
+        if navigationResponse.isForMainFrame,
+           let ext = navigationResponse.response.url?.pathExtension.lowercased(),
+           ["ipa", "zip", "rar", "7z", "tar", "gz", "dmg", "pkg", "apk", "exe", "deb", "mp3", "m4a", "flac", "wav", "docx", "xlsx", "pptx", "epub", "bin"].contains(ext) {
+            decisionHandler(.download)
+            return
+        }
+
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        DownloadManager.shared.attach(download: download)
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        DownloadManager.shared.attach(download: download)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

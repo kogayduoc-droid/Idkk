@@ -192,7 +192,7 @@ private struct TabStripPill: View {
         .liquidGlass(
             tier: isActive ? .strong : .surface,
             cornerRadius: 18,
-            borderColor: isActive ? GlassTheme.accent(for: colorScheme).opacity(0.85) : nil,
+            borderColor: GlassTheme.purpleBorder(for: colorScheme, active: isActive),
             borderWidth: isActive ? 1.5 : 1,
             shadowRadius: isActive ? 10 : 5
         )

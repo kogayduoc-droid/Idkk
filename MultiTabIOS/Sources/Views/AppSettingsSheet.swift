@@ -17,6 +17,15 @@ struct AppSettingsSheet: View {
                             Text(appearance.displayName).tag(appearance)
                         }
                     }
+                    .onChange(of: tabManager.preferences.appearance) { newAppearance in
+                        if !tabManager.preferences.useCustomPhotoWallpaper {
+                            if newAppearance == .light && tabManager.preferences.wallpaper.prefersDarkTheme {
+                                tabManager.preferences.wallpaper = .lightSilk
+                            } else if newAppearance == .dark && !tabManager.preferences.wallpaper.prefersDarkTheme {
+                                tabManager.preferences.wallpaper = .neonSunset
+                            }
+                        }
+                    }
 
                     Picker("Hình nền kính lỏng", selection: $tabManager.preferences.wallpaper) {
                         ForEach(GlassWallpaper.allCases) { wp in
@@ -113,11 +122,12 @@ struct AppSettingsSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Có bản mới: \(info.tagName)", systemImage: "sparkles")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundColor(.orange)
+                                .foregroundColor(GlassTheme.neonPurple)
                             HStack(spacing: 12) {
                                 if let ipaURL = info.ipaDownloadURL {
                                     Button("Tải file .ipa") {
-                                        openURL(ipaURL)
+                                        DownloadManager.shared.startDirectDownload(from: ipaURL)
+                                        dismiss()
                                     }
                                     .buttonStyle(.borderedProminent)
                                 }
@@ -131,7 +141,7 @@ struct AppSettingsSheet: View {
                     case .failed(let message):
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundColor(.orange)
+                            .foregroundColor(.secondary)
                     }
                 }
 

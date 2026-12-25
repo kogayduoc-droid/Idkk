@@ -317,7 +317,7 @@ private struct QuickToggleTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isOn ? activeColor.opacity(0.45) : Color.clear, lineWidth: 1)
+                    .stroke(isOn ? GlassTheme.neonPurple.opacity(0.65) : GlassTheme.neonPurple.opacity(0.20), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

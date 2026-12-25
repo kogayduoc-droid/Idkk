@@ -379,7 +379,7 @@ private struct GlassTabCard: View {
         .liquidGlass(
             tier: .strong,
             cornerRadius: 24,
-            borderColor: isActive ? accentColor : nil,
+            borderColor: GlassTheme.purpleBorder(for: colorScheme, active: isActive),
             borderWidth: isActive ? 2 : 1,
             shadowRadius: 12
         )

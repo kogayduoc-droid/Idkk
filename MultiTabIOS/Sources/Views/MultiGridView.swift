@@ -390,7 +390,7 @@ private struct SplitPaneCard: View {
         .liquidGlass(
             tier: .surface,
             cornerRadius: 24,
-            borderColor: isFocused ? GlassTheme.accent(for: colorScheme).opacity(0.75) : nil,
+            borderColor: GlassTheme.purpleBorder(for: colorScheme, active: isFocused),
             borderWidth: isFocused ? 2 : 1,
             shadowRadius: 8
         )
@@ -487,7 +487,7 @@ private struct GridTabTile: View {
         .liquidGlass(
             tier: .surface,
             cornerRadius: 20,
-            borderColor: isActive ? GlassTheme.accent(for: colorScheme) : nil,
+            borderColor: GlassTheme.purpleBorder(for: colorScheme, active: isActive),
             borderWidth: isActive ? 2 : 1,
             shadowRadius: 8
         )

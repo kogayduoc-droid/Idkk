@@ -1,25 +1,33 @@
 import SwiftUI
 
-/// Bảng màu Liquid Glass Neon (tím sâu & cam ấm rực rỡ, độ tương phản cao, phản chiếu bóng mượt).
+/// Bảng màu Liquid Glass thuần Tím sang trọng (chỉ giữ sắc tím, loại bỏ toàn bộ viền cam/hồng đa sắc).
 enum GlassTheme {
     static func accent(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#FB923C")! : Color(hex: "#7C3AED")!
+        colorScheme == .dark ? Color(hex: "#A855F7")! : Color(hex: "#7C3AED")!
     }
 
-    static let neonPurple = Color(hex: "#7C3AED")!
+    static let neonPurple = Color(hex: "#9333EA")!
+    static let neonLightPurple = Color(hex: "#C084FC")!
     static let neonDeepPurple = Color(hex: "#2E1065")!
-    static let neonOrange = Color(hex: "#F97316")!
-    static let neonWarmAmber = Color(hex: "#FDBA74")!
+    static let neonOrange = Color(hex: "#9333EA")!
+    static let neonWarmAmber = Color(hex: "#C084FC")!
+
+    static func purpleBorder(for colorScheme: ColorScheme, active: Bool = false) -> Color {
+        if active {
+            return colorScheme == .dark ? Color(hex: "#C084FC")!.opacity(0.90) : Color(hex: "#7C3AED")!.opacity(0.88)
+        }
+        return colorScheme == .dark ? Color(hex: "#A855F7")!.opacity(0.45) : Color(hex: "#7C3AED")!.opacity(0.32)
+    }
 
     static var neonGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: "#8B5CF6")!, Color(hex: "#EC4899")!, Color(hex: "#F97316")!],
+            colors: [Color(hex: "#C084FC")!, Color(hex: "#9333EA")!, Color(hex: "#7C3AED")!],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 
-    static let privateAccent = Color(hex: "#818CF8")!
+    static let privateAccent = Color(hex: "#A855F7")!
     static let starAmber = Color(hex: "#FBBF24")!
     static let trafficRed = Color(hex: "#F43F5E")!
     static let trafficYellow = Color(hex: "#FBBF24")!
@@ -232,7 +240,7 @@ struct GlassWallpaperView: View {
     }
 }
 
-/// Hiệu ứng Liquid Glass bóng mượt (frosted glass + glossy highlights + subtle neon purple/orange reflections + soft depth).
+/// Hiệu ứng Liquid Glass bóng mượt với viền thuần tím tinh tế.
 struct LiquidGlassModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     let tier: GlassTier
@@ -255,14 +263,14 @@ struct LiquidGlassModifier: ViewModifier {
                             LinearGradient(
                                 colors: isDark
                                     ? [
-                                        Color(hex: "#A855F7")!.opacity(0.14),
-                                        Color.white.opacity(0.06),
-                                        Color(hex: "#F97316")!.opacity(0.11)
+                                        Color(hex: "#9333EA")!.opacity(0.14),
+                                        Color.white.opacity(0.05),
+                                        Color(hex: "#6B21A8")!.opacity(0.12)
                                     ]
                                     : [
-                                        Color.white.opacity(0.62),
-                                        Color.white.opacity(0.28),
-                                        Color(hex: "#FDBA74")!.opacity(0.16)
+                                        Color.white.opacity(0.68),
+                                        Color(hex: "#FAF5FF")!.opacity(0.42),
+                                        Color(hex: "#E9D5FF")!.opacity(0.18)
                                     ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -275,12 +283,12 @@ struct LiquidGlassModifier: ViewModifier {
                                 colors: isDark
                                     ? [
                                         Color(hex: "#3B0764")!.opacity(0.45),
-                                        Color(red: 0.08, green: 0.06, blue: 0.14).opacity(0.72),
-                                        Color(hex: "#7C2D12")!.opacity(0.28)
+                                        Color(red: 0.08, green: 0.06, blue: 0.14).opacity(0.74),
+                                        Color(hex: "#581C87")!.opacity(0.32)
                                     ]
                                     : [
-                                        Color.white.opacity(0.80),
-                                        Color(hex: "#FAF5FF")!.opacity(0.66)
+                                        Color.white.opacity(0.84),
+                                        Color(hex: "#FAF5FF")!.opacity(0.70)
                                     ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -292,19 +300,19 @@ struct LiquidGlassModifier: ViewModifier {
                             LinearGradient(
                                 colors: isDark
                                     ? [Color(hex: "#7C3AED")!.opacity(0.12), Color.white.opacity(0.04)]
-                                    : [Color.white.opacity(0.50), Color.white.opacity(0.24)],
+                                    : [Color.white.opacity(0.56), Color(hex: "#F3E8FF")!.opacity(0.24)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                     }
 
-                    // Phản chiếu bóng gương sắc nét ở nửa trên (glossy liquid highlight)
+                    // Phản chiếu bóng gương nhẹ ở nửa trên (glossy liquid highlight)
                     shape.fill(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(isDark ? 0.28 : 0.58), location: 0.0),
-                                .init(color: Color.white.opacity(isDark ? 0.06 : 0.16), location: 0.24),
+                                .init(color: Color.white.opacity(isDark ? 0.24 : 0.56), location: 0.0),
+                                .init(color: Color.white.opacity(isDark ? 0.05 : 0.14), location: 0.24),
                                 .init(color: Color.clear, location: 0.55)
                             ],
                             startPoint: .top,
@@ -319,41 +327,25 @@ struct LiquidGlassModifier: ViewModifier {
                 if let borderColor {
                     shape.strokeBorder(borderColor, lineWidth: borderWidth)
                 } else {
-                    // Viền phản quang 3D pha ánh tím sâu & cam ấm tinh tế
+                    // Chỉ để viền màu tím thuần nhất
                     shape.strokeBorder(
-                        LinearGradient(
-                            colors: isDark
-                                ? [
-                                    Color.white.opacity(0.58),
-                                    Color(hex: "#C084FC")!.opacity(0.32),
-                                    Color.white.opacity(0.10),
-                                    Color(hex: "#FB923C")!.opacity(0.42)
-                                ]
-                                : [
-                                    Color.white.opacity(0.98),
-                                    Color(hex: "#E9D5FF")!.opacity(0.65),
-                                    Color.white.opacity(0.35),
-                                    Color(hex: "#FED7AA")!.opacity(0.75)
-                                ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
+                        GlassTheme.purpleBorder(for: colorScheme, active: false),
                         lineWidth: borderWidth
                     )
                 }
             }
             .shadow(
                 color: isDark
-                    ? Color(hex: "#1E0538")!.opacity(tier == .surface ? 0.45 : 0.65)
-                    : Color(hex: "#1E1B4B")!.opacity(tier == .surface ? 0.08 : 0.14),
+                    ? Color(hex: "#1E0538")!.opacity(tier == .surface ? 0.42 : 0.60)
+                    : Color(hex: "#3B0764")!.opacity(tier == .surface ? 0.08 : 0.14),
                 radius: shadowRadius,
                 x: 0,
                 y: shadowRadius * 0.42
             )
             .shadow(
                 color: isDark
-                    ? Color(hex: "#F97316")!.opacity(0.10)
-                    : Color.white.opacity(0.25),
+                    ? Color(hex: "#9333EA")!.opacity(0.12)
+                    : Color(hex: "#9333EA")!.opacity(0.08),
                 radius: 4,
                 x: 0,
                 y: 1
